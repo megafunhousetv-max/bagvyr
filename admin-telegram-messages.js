@@ -90,6 +90,11 @@
         outline-offset: 3px;
       }
 
+      #telegramSection [data-kind][aria-pressed="true"] {
+        background: #64f2b2;
+        color: #071a12;
+      }
+
       #telegramSection .tg-search,
       #telegramSection textarea {
         width: 100%;
@@ -230,8 +235,8 @@
       </div>
 
       <div class="tg-card">
-        Selected users
-        <strong data-selected>0</strong>
+        Active groups
+        <strong data-groups-total>—</strong>
       </div>
 
       <div class="tg-card">
@@ -245,7 +250,10 @@
 
     <div class="tg-columns">
       <div class="tg-card">
-        <h2>Bot users</h2>
+        <div class="tg-footer" role="group" aria-label="Recipient type">
+          <button type="button" data-kind="users" aria-pressed="true">Bot users</button>
+          <button type="button" data-kind="groups" aria-pressed="false">Bot groups</button>
+        </div>
 
         <input
           class="tg-search"
@@ -266,9 +274,9 @@
                   >
                 </th>
 
-                <th>User</th>
+                <th data-kind-heading>User</th>
                 <th>Telegram ID</th>
-                <th>Last active</th>
+                <th data-activity-heading>Last active</th>
               </tr>
             </thead>
 
@@ -306,16 +314,14 @@
 
         <p>
           <small>
-            Names appear after the user contacts
-            the bot again. Unavailable accounts
-            are excluded from sending.
+            Unavailable recipients are excluded from sending.
           </small>
         </p>
 
         <button
           type="button"
           data-reload
-        >Refresh users</button>
+        >Refresh recipients</button>
       </div>
 
       <div class="tg-card">
@@ -331,7 +337,7 @@
               value="all"
             >
 
-            All reachable users
+            <span data-all-label>All reachable users</span>
             (<span data-reachable>0</span>)
           </label>
 
@@ -343,7 +349,7 @@
               checked
             >
 
-            Selected users
+            <span data-kind-label>Selected users</span>
             (<span data-selected-label>0</span>)
           </label>
         </div>
@@ -412,7 +418,8 @@
   let owner = "";
   let generation = 0;
 
-  let users = [];
+  let directory = { users: [], groups: [] };
+  let kind = "users";
   let selected = new Set();
   let page = 1;
 
@@ -439,8 +446,10 @@
       'input[name="tg-audience"]:checked'
     ).value;
 
+  const entries = () => directory[kind];
+
   const visible = () =>
-    users.filter(user =>
+    entries().filter(user =>
       [
         user.name,
         user.username,
@@ -457,7 +466,7 @@
     );
 
   const reachable = () =>
-    users.filter(user => !user.blocked);
+    entries().filter(user => !user.blocked);
 
   const recipients = () =>
     audience() === "all"
@@ -549,10 +558,30 @@
 
 
   function counts() {
+    const isGroups = kind === "groups";
+
+    text("[data-kind-heading]", isGroups ? "Group" : "User");
     text(
-      "[data-selected]",
-      selected.size
+      "[data-activity-heading]",
+      isGroups ? "Bot role / status" : "Last active"
     );
+    text("[data-all-label]", "All reachable " + kind);
+    text("[data-kind-label]", "Selected " + kind);
+    text("[data-reachable]", reachable().length);
+
+    const search = $(".tg-search");
+    search.placeholder = isGroups
+      ? "Search group name or ID"
+      : "Search name, username or ID";
+    search.setAttribute("aria-label", "Search " + kind);
+
+    root.querySelectorAll("[data-kind]").forEach(button => {
+      button.disabled = running || loading || !!operation;
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.kind === kind)
+      );
+    });
 
     text(
       "[data-selected-label]",
@@ -590,7 +619,7 @@
     send.textContent =
       "Send to " +
       recipients() +
-      " users";
+      " " + kind;
 
     input.disabled =
       running || !!operation;
@@ -670,7 +699,7 @@
       person.append(
         element(
           "strong",
-          user.name || "Telegram user"
+          user.name || (kind === "groups" ? "Telegram group" : "Telegram user")
         ),
 
         element(
@@ -690,7 +719,15 @@
         element("td", user.id),
         element(
           "td",
-          date(user.last_used_at)
+          kind === "groups"
+            ? (user.role || "Unknown") + (
+                user.blocked
+                  ? " · Unavailable"
+                  : user.role
+                    ? " · Can send"
+                    : " · Not verified"
+              )
+            : date(user.last_used_at)
         )
       );
 
@@ -702,7 +739,7 @@
 
       const cell = element(
         "td",
-        "No users found."
+        "No " + kind + " found."
       );
 
       cell.colSpan = 4;
@@ -856,25 +893,24 @@
         );
       }
 
-      users = result.users;
+      directory = {
+        users: result.users,
+        groups: Array.isArray(result.groups) ? result.groups : []
+      };
 
       selected = new Set(
         [...selected].filter(id =>
-          users.some(user =>
+          entries().some(user =>
             user.id === id &&
             !user.blocked
           )
         )
       );
 
+      text("[data-total]", directory.users.length);
       text(
-        "[data-total]",
-        users.length
-      );
-
-      text(
-        "[data-reachable]",
-        reachable().length
+        "[data-groups-total]",
+        directory.groups.filter(group => !group.blocked).length
       );
 
       draw();
@@ -989,6 +1025,7 @@
     operation ||= {
       id: crypto.randomUUID(),
       text: input.value,
+      kind,
       all: audience() === "all",
       ids: [...selected]
     };
@@ -1027,6 +1064,20 @@
     }
   };
 
+
+  root.querySelectorAll("[data-kind]").forEach(button => {
+    button.onclick = () => {
+      if (kind === button.dataset.kind) return;
+
+      kind = button.dataset.kind;
+      selected.clear();
+      page = 1;
+      $(".tg-search").value = "";
+      $('input[name="tg-audience"][value="selected"]').checked = true;
+
+      draw();
+    };
+  });
 
   input.oninput = counts;
 
@@ -1101,7 +1152,9 @@
     loading = false;
     operation = null;
 
-    users = [];
+    directory = { users: [], groups: [] };
+    kind = "users";
+    text("[data-groups-total]", "—");
     selected.clear();
     page = 1;
 
@@ -1153,7 +1206,9 @@
         );
 
         owner = "";
-        users = [];
+        directory = { users: [], groups: [] };
+        kind = "users";
+        text("[data-groups-total]", "—");
         selected.clear();
 
         operation = null;
