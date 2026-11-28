@@ -147,8 +147,9 @@
 
   const note = node(
     "p",
-    "Users who received a successful analysis per calendar day. " +
-    "Repeated requests count as separate analyses. " +
+    "Users are distinct people who requested a successful analysis that day. " +
+    "Anonymous admin requests count toward Groups and Total. " +
+    "Group analyses are tracked from rollout onward. " +
     "Time zone: Europe/Bratislava. — = no recorded history."
   );
 
@@ -159,7 +160,7 @@
   const thead = node("thead");
   const headerRow = node("tr");
 
-  for (const text of ["Date", "Users", "Analyses"]) {
+  for (const text of ["Date", "Users", "Private", "Groups", "Total"]) {
     const cell = node("th", text);
     cell.scope = "col";
     headerRow.append(cell);
@@ -267,11 +268,18 @@
           !day ||
           !/^\d{4}-\d{2}-\d{2}$/.test(day.day) ||
           !validCount(day.users) ||
+          !validCount(day.private_analyses) ||
+          !validCount(day.group_analyses) ||
           !validCount(day.analyses) ||
           ((day.users === null) !== (day.analyses === null)) ||
+          ((day.private_analyses === null) !== (day.analyses === null)) ||
+          ((day.group_analyses === null) !== (day.analyses === null)) ||
           (
-            day.users !== null &&
-            day.users > day.analyses
+            day.analyses !== null &&
+            (
+              day.users > day.analyses ||
+              day.private_analyses + day.group_analyses !== day.analyses
+            )
           )
         )
       ) {
@@ -293,6 +301,8 @@
         row.append(
           node("td", date),
           node("td", count(day.users)),
+          node("td", count(day.private_analyses)),
+          node("td", count(day.group_analyses)),
           node("td", count(day.analyses))
         );
 
