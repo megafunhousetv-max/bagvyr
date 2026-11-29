@@ -401,34 +401,68 @@
       const risk = id("riRiskSummary");
       put(risk, find("[data-risk-summary]"));
       hide(find("[data-risk-summary]"), !risk || risk.hidden);
-      const available = context && !context.hidden;
-      const checked = available ? text(context.querySelector(".ri-context__checked")) : "";
-      write(find("[data-context-time]"), checked);
 
-      const links = available ? [...context.querySelectorAll("a.ri-context__link, a.ri-context__social")]
-        .filter(link => /^https?:$/.test(link.protocol)) : [];
-      const website = links.find(link => !/(^|\.)(x\.com|twitter\.com)$/i.test(link.hostname));
-      const socialLinks = links.filter(link => /(^|\.)(x\.com|twitter\.com)$/i.test(link.hostname));
-      const social = socialLinks.find(link => /^\/(i\/)?communities\//.test(link.pathname)) || socialLinks[0];
-      const summary = Boolean(available && text(context.querySelector(".ri-context__summary p")));
-      const signature = JSON.stringify([website?.href, social?.href, summary]);
+      const result = context?.riProjectVerification;
+      const verified = result?.contract === contract ? result : null;
+      const checked = verified?.checked_at ? new Date(verified.checked_at) : null;
+
+      write(
+        find("[data-context-time]"),
+        checked && Number.isFinite(checked.getTime())
+          ? "Checked " + checked.toLocaleString("en-GB")
+          : ""
+      );
+
+      const signature = JSON.stringify([contract, verified]);
       if (signature === projectSignature) return;
       projectSignature = signature;
-      const source = (link, label) => {
-        if (!link) return "—";
-        const anchor = document.createElement("a");
-        anchor.href = link.href;
-        anchor.target = "_blank";
-        anchor.rel = "noopener noreferrer";
-        anchor.textContent = `${label} ↗`;
-        return anchor;
+
+      const link = (href, label) => {
+        try {
+          const url = new URL(href);
+          if (url.protocol !== "https:" || url.username || url.password) {
+            return "—";
+          }
+
+          return kolLink(url.href, label);
+        } catch {
+          return "—";
+        }
       };
-      const community = social && /^\/(i\/)?communities\//.test(social.pathname);
+
+      const x = verified?.x;
+
+      const match = {
+        bio: ["Exact CA found in the X bio", "Match in bio"],
+        post: ["Exact CA found in the linked post", "Match in post"],
+        recent: ["Exact CA found in a public post", "Match in post"],
+        not_found: ["Exact CA not found in the checked X sources", "Not found"],
+        unavailable: ["The X check could not be completed", "Unavailable"],
+        no_link: ["No X profile or post was linked", "No link"]
+      }[x?.status] || ["Waiting for a fresh Token Context result", "Not checked"];
+
       rows(find("[data-project]"), [
-        ["Project website",website ? "Website listed in Token Context" : "No website linked in Token Context",website ? "Website listed" : "Unavailable",source(website,website?.hostname)],
-        ["Community",community ? "X Community listed for this token" : social ? "X link listed for this token" : "No X link in Token Context",social ? "Link available" : "Unavailable",source(social,community ? "X Community" : "X")],
-        ["Token utility",summary ? "See the full RII description in Overview" : "RII description unavailable",summary ? "See Overview" : "Unavailable","—"],
-        ["Official token address","Exact Solana address has not been checked","Not checked","—"]
+        [
+          "Project website",
+          verified?.website
+            ? "Public page content was retrieved"
+            : "Website content not verified",
+          verified?.website ? "Content found" : "Not checked",
+          link(verified?.website, "View page ↗")
+        ],
+        [
+          "X author / profile",
+          x?.author ? "Account identified: " + x.author : "Author not verified",
+          x?.author ? "Author found" : "Not checked",
+          link(x?.post || x?.profile, x?.post ? "View linked post ↗" : "View profile ↗")
+        ],
+        [
+          "Website claim",
+          "A browser test of the claimed function has not run",
+          "Not checked",
+          "—"
+        ],
+        ["Token address on X", ...match, link(x?.evidence, "View evidence ↗")]
       ]);
     }
 

@@ -413,6 +413,10 @@
   }
 
   function renderResult(result) {
+    root().riProjectVerification = result.project_verification
+      ? { ...result.project_verification, contract: result.contract || currentCA }
+      : null;
+
     const links = Array.isArray(result.links)
       ? result.links
           .map(safeLink)
@@ -562,6 +566,7 @@
     }
 
     currentCA = ca;
+    root().riProjectVerification = null;
 
     const version = ++revision;
 
