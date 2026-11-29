@@ -459,10 +459,18 @@
       rows(find("[data-project]"), [
         [
           "Project website",
-          verified?.website
-            ? "Public page content was retrieved"
-            : "Website content not verified",
-          verified?.website ? "Content found" : "Not checked",
+          verified?.website_finding || (
+            verified?.website_status === "limited"
+              ? "Website loaded with limited content"
+              : verified?.website_status === "content"
+                ? "Public page content was retrieved"
+                : "Website content not verified"
+          ),
+          {
+            content: "Content found",
+            limited: "Limited content",
+            unavailable: "Unavailable"
+          }[verified?.website_status] || "Not checked",
           link(verified?.website, "View page ↗")
         ],
         [
