@@ -460,6 +460,21 @@
       }[x?.reason] || "The X check could not be completed";
 
       const claimStatus = {
+        website_tools: [
+          [
+            claim?.launchForm
+              ? (claim.walletRequired
+                ? "Launch form opened · Wallet required to launch"
+                : "Launch form opened")
+              : "",
+            claim?.burnDashboard
+              ? (claim.burnEmpty
+                ? "Burn dashboard opened · No burns shown"
+                : "Burn dashboard opened")
+              : ""
+          ].filter(Boolean).join(" · "),
+          "Public interface observed"
+        ],
         observed: [
           [
             claim?.claim ? "Claim: " + claim.claim : "",
