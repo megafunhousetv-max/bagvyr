@@ -144,7 +144,15 @@
       </section>
       <section id="rsa-project" hidden>
         <section class="rsa-card rsa-project">
-          <div class="rsa-head"><h3><span class="rsa-badge">RII</span> Project verification</h3><small data-context-time></small></div>
+          <div class="rsa-head">
+            <h3><span class="rsa-badge">RII</span> Project verification</h3>
+            <small data-context-time></small>
+            <small data-project-loading role="status" hidden>
+              <span class="ri-context__spinner" aria-hidden="true"
+                style="display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:5px"></span>
+              Checking project…
+            </small>
+          </div>
           <div class="rsa-table"><table><thead><tr><th>Check</th><th>Finding</th><th>Status</th><th>Source</th></tr></thead><tbody data-project></tbody></table></div>
           <div data-risk-summary></div>
         </section>
@@ -405,6 +413,13 @@
       const result = context?.riProjectVerification;
       const verified = result?.contract === contract ? result : null;
       const checked = verified?.checked_at ? new Date(verified.checked_at) : null;
+
+            const loading = !verified && Boolean(
+        context && !context.hidden && context.querySelector(".ri-context__spinner")
+      );
+
+      hide(find("[data-project-loading]"), !loading);
+      hide(find("[data-context-time]"), loading);
 
       write(
         find("[data-context-time]"),
