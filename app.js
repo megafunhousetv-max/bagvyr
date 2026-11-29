@@ -4975,16 +4975,10 @@ async function refreshMarket() {
         data.peakMarketCap
       ]);
 
-    if (
-      peakMarketCap !== null
-    ) {
-      setText(
-        elements.peakMarketCap,
-        formatCurrencyCompact(
-          peakMarketCap
-        )
-      );
-    }
+    setText(
+      elements.peakMarketCap,
+      peakMarketCap === null ? "—" : formatCurrencyCompact(peakMarketCap)
+    );
 
     /*
       DROP FROM PEAK
@@ -4995,16 +4989,10 @@ async function refreshMarket() {
         data.dropFromPeakPercent
       ]);
 
-    if (
-      dropFromPeak !== null
-    ) {
-      setText(
-        elements.dropFromPeak,
-        formatPercentage(
-          dropFromPeak
-        )
-      );
-    }
+    setText(
+      elements.dropFromPeak,
+      dropFromPeak === null ? "—" : formatPercentage(dropFromPeak)
+    );
 
     /*
       MARKET STATUS
