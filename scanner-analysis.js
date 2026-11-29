@@ -508,7 +508,7 @@
         recent: ["Exact CA found in a public post", "Match in post"],
         pinned: ["Exact CA found in the pinned X post", "Match in pinned post"],
         pinned_cashtag: ["Exact CA found via the pinned cashtag", "Match via pinned cashtag"],
-        cashtag_unverified: ["Cashtag found in the pinned post · CA unverified", "Unverified"],
+        cashtag_unverified: ["Cashtag found in the pinned post", "Success"],
         not_found: ["Exact CA not found in the checked X sources", "Not found"],
         unavailable: ["The X check could not be completed", "Unavailable"],
         no_link: ["No X profile or post was linked", "No link"]
