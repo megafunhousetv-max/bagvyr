@@ -4977,7 +4977,9 @@ async function refreshMarket() {
 
     setText(
       elements.peakMarketCap,
-      peakMarketCap === null ? "—" : formatCurrencyCompact(peakMarketCap)
+      peakMarketCap === null
+        ? "—"
+        : (data.athEstimated ? "~" : "") + formatCurrencyCompact(peakMarketCap)
     );
 
     /*
@@ -4991,7 +4993,9 @@ async function refreshMarket() {
 
     setText(
       elements.dropFromPeak,
-      dropFromPeak === null ? "—" : formatPercentage(dropFromPeak)
+      dropFromPeak === null
+        ? "—"
+        : (data.athEstimated ? "~" : "") + formatPercentage(dropFromPeak)
     );
 
     /*
