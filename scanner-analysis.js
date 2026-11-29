@@ -446,13 +446,41 @@
       };
 
       const x = verified?.x;
+      const claim = verified?.claim;
+
+      const xUnavailable = {
+        x_http_400: "X rejected the lookup request",
+        x_http_401: "X API authentication was rejected",
+        x_http_402: "X API credits are unavailable",
+        x_http_403: "X API denied access to this lookup",
+        x_http_404: "X could not find the linked post or profile",
+        x_http_429: "X API rate limit reached",
+        worker_http_401: "The verification service rejected the server credentials",
+        worker_network: "The verification service could not be reached"
+      }[x?.reason] || "The X check could not be completed";
+
+      const claimStatus = {
+        placeholder: ["Website only presents a launch placeholder", "No public function shown"],
+        report: ["Opened an existing public token report", "Observed"],
+        redirect: ["Site attempted to redirect to " + (claim?.host || "another domain"), "Redirect observed"],
+        wallet: ["The claim flow asks for a wallet connection", "Requires wallet"],
+        recovery_prompt: ["A visible field asks for a recovery phrase or private key", "Phishing risk"],
+        no_response: ["Claim button showed no visible response during the read-only test", "Claim unverified"],
+        unverified: [
+          claim?.claim ? "Website states: " + claim.claim : "No supported public function was confirmed",
+          "Unverified"
+        ],
+        unavailable: ["The page could not be tested in the browser", "Unavailable"],
+        browser_unavailable: ["The browser test service could not complete the check", "Unavailable"],
+        no_site: ["No public project website was found", "No website"]
+      }[claim?.kind] || ["Waiting for project verification", "Not checked"];
 
       const match = {
         bio: ["Exact CA found in the X bio", "Match in bio"],
         post: ["Exact CA found in the linked post", "Match in post"],
         recent: ["Exact CA found in a public post", "Match in post"],
         not_found: ["Exact CA not found in the checked X sources", "Not found"],
-        unavailable: ["The X check could not be completed", "Unavailable"],
+        unavailable: [xUnavailable, "Unavailable"],
         no_link: ["No X profile or post was linked", "No link"]
       }[x?.status] || ["Waiting for a fresh Token Context result", "Not checked"];
 
@@ -476,14 +504,19 @@
         [
           "X author / profile",
           x?.author ? "Account identified: " + x.author : "Author not verified",
-          x?.author ? "Author found" : "Not checked",
-          link(x?.post || x?.profile, x?.post ? "View linked post ↗" : "View profile ↗")
+          x?.author ? "Author found" : (x?.listedPost || x?.listedProfile) ? "Link listed" : "Not checked",
+          link(
+            x?.post || x?.profile || x?.listedPost || x?.listedProfile,
+            "View X source ↗"
+          )
         ],
         [
           "Website claim",
-          "A browser test of the claimed function has not run",
-          "Not checked",
-          "—"
+          ...claimStatus,
+          link(
+            claim?.url || verified?.website,
+            claim?.url ? "View report ↗" : "View page ↗"
+          )
         ],
         ["Token address on X", ...match, link(x?.evidence, "View evidence ↗")]
       ]);
