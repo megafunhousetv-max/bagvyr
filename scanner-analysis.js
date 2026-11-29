@@ -448,6 +448,12 @@
       const x = verified?.x;
       const claim = verified?.claim;
 
+      const websiteFeatures = Array.isArray(claim?.website_features)
+        ? claim.website_features
+            .filter(feature => typeof feature === "string" && feature.trim())
+            .slice(0, 3)
+        : [];
+
       const xUnavailable = {
         x_http_400: "X rejected the lookup request",
         x_http_401: "X API authentication was rejected",
@@ -541,8 +547,14 @@
           )
         ],
         [
-          "Website claim",
-          ...claimStatus,
+          "Website functions",
+          websiteFeatures.length
+            ? [
+                "On the site: " + websiteFeatures.join(" · "),
+                "Browser check: " + claimStatus[0]
+              ].join(" | ")
+            : claimStatus[0],
+          claimStatus[1],
           link(
             claim?.url || verified?.website,
             claim?.kind === "report"
