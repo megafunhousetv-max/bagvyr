@@ -488,7 +488,7 @@
           "Access required"
         ],
         placeholder: ["Website only presents a launch placeholder", "No public function shown"],
-        report: ["Opened an existing public token report", "Observed"],
+        report: ["Opened a public verdict or report preview", "Observed"],
         redirect: ["Site attempted to redirect to " + (claim?.host || "another domain"), "Redirect observed"],
         wallet: ["The claim flow asks for a wallet connection", "Requires wallet"],
         recovery_prompt: ["A visible field asks for a recovery phrase or private key", "Phishing risk"],
