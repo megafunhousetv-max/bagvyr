@@ -466,6 +466,13 @@
       }[x?.reason] || "The X check could not be completed";
 
       const claimStatus = {
+        trade_links: [
+          "Links to the matching token found on " +
+            (Array.isArray(claim?.trade_platforms)
+              ? claim.trade_platforms.join(" and ")
+              : "external trading platforms"),
+          "Trading links verified"
+        ],
         website_tools: [
           [
             claim?.launchForm
