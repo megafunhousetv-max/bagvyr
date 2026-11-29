@@ -460,6 +460,18 @@
       }[x?.reason] || "The X check could not be completed";
 
       const claimStatus = {
+        observed: [
+          [
+            claim?.claim ? "Claim: " + claim.claim : "",
+            "Tested: " + (claim?.action || "Public feature"),
+            "Observed: " + (claim?.evidence || "Visible result")
+          ].filter(Boolean).join(" · "),
+          "Observed"
+        ],
+        access_required: [
+          "Test requires sign-in or a wallet connection",
+          "Access required"
+        ],
         placeholder: ["Website only presents a launch placeholder", "No public function shown"],
         report: ["Opened an existing public token report", "Observed"],
         redirect: ["Site attempted to redirect to " + (claim?.host || "another domain"), "Redirect observed"],
@@ -515,7 +527,9 @@
           ...claimStatus,
           link(
             claim?.url || verified?.website,
-            claim?.url ? "View report ↗" : "View page ↗"
+            claim?.kind === "report"
+              ? "View report ↗"
+              : claim?.url ? "View tested page ↗" : "View page ↗"
           )
         ],
         ["Token address on X", ...match, link(x?.evidence, "View evidence ↗")]
