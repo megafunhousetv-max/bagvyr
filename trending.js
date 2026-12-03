@@ -42,28 +42,21 @@ const snapshot =
 
   riUpdateInspectedAge(row, snapshot);
 
-    const start = Number(
-      row.dataset.riMarketStart
-    );
-
-    const keys = [
-      "marketCapUsd",
-      "liquidityUsd",
-      "volume24hUsd"
-    ];
+    const start = Number(row.dataset.riMarketStart);
+    const inspected = row.hasAttribute("data-ri-market-cap-at-check");
+    const keys = ["marketCapUsd", "liquidityUsd", "volume24hUsd"];
 
     keys.forEach((key, index) => {
-      const cell =
-        row.children[start + index];
-
-      const field = snapshot[key];
+      const cell = inspected
+        ? row.querySelector(`[data-ri-market-field="${key}"]`)
+        : row.children[start + index];
 
       if (!cell) return;
 
+      const field = snapshot[key];
+
       if (field) {
-        cell.textContent = money(
-          field.value
-        );
+        cell.textContent = money(field.value);
       }
 
       const stale =
@@ -71,30 +64,25 @@ const snapshot =
         Date.now() - field.time > 60000 ||
         snapshot.failed;
 
-      cell.classList.toggle(
-        "ri-market-stale",
-        Boolean(stale)
-      );
+      cell.classList.toggle("ri-market-stale", Boolean(stale));
 
       cell.title = field
-        ? (
-            stale
-              ? "Last known value · "
-              : "Updated · "
-          ) +
-          new Date(
-            field.time
-          ).toLocaleTimeString()
-        : (
-            "Current value unavailable; " +
-            "showing saved data."
-          );
+        ? (stale ? "Last known value · " : "Updated · ") +
+          new Date(field.time).toLocaleTimeString()
+        : "Current value unavailable; showing saved data.";
     });
 
-const mc = numeric(
-  snapshot.marketCapUsd?.value ??
-  row.dataset.riSavedMarketCap
-);
+    const mc = numeric(
+      snapshot.marketCapUsd?.value ?? row.dataset.riSavedMarketCap
+    );
+
+    if (inspected) {
+      const marketNote = row.querySelector(
+        '[data-ri-market-field="marketCapUsd"]'
+      )?.title;
+
+      riPaintInspectedChange(row, mc, marketNote);
+    }
 
 const finished =
   mc !== null &&
@@ -679,6 +667,35 @@ function inspectedLaunchCell(item) {
   return cell;
 }
 
+  const inspectedChangeFormat = new Intl.NumberFormat("en-US", {
+    style: "percent",
+    signDisplay: "exceptZero",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1
+  });
+
+  function riPaintInspectedChange(row, currentMarketCap, marketNote) {
+    const cell = row.querySelector(".ri-inspected-change");
+    if (!cell) return;
+
+    const baseline = numeric(row.dataset.riMarketCapAtCheck);
+    const change = baseline > 0 && currentMarketCap !== null
+      ? (currentMarketCap - baseline) / baseline
+      : NaN;
+
+    if (!Number.isFinite(change)) {
+      cell.textContent = "—";
+      delete cell.dataset.direction;
+      cell.title = "Market cap at check or current market cap unavailable.";
+      return;
+    }
+
+    cell.textContent = inspectedChangeFormat.format(change);
+    cell.dataset.direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
+    cell.title = `Market cap at check: ${money(baseline)}` +
+      (marketNote ? ` · ${marketNote}` : "");
+  }
+
   function renderInspected() {
     if (!inspectedItems.length) {
       root.append(
@@ -713,32 +730,34 @@ function inspectedLaunchCell(item) {
       offset + inspectedPageSize
     );
 
-    const scroll = element(
-      "div",
-      "ri-trend-scroll"
-    );
+    const scroll = element("div", "ri-trend-scroll ri-inspected-scroll");
+    const table = element("table", "ri-trend-table ri-inspected-table");
+    table.setAttribute("role", "table");
+    table.setAttribute("aria-label", "Inspected tokens");
 
-    const table = element(
-      "table",
-      "ri-trend-table"
-    );
+    const labels = [
+      "#",
+      "Token",
+      "Score",
+      "Market Cap",
+      "Since checked",
+      "Liquidity",
+      "24h Volume",
+      "Age",
+      "Launch status",
+      "Actions"
+    ];
 
     const head = element("thead");
-    const heading = element("tr");
+    head.setAttribute("role", "rowgroup");
 
-for (const label of [
-  "#",
-  "Token",
-  "Score",
-  "Market Cap",
-  "Liquidity",
-  "24h Volume",
-  "Age",
-  "Launch status",
-  ""
-]) {
+    const heading = element("tr");
+    heading.setAttribute("role", "row");
+
+    for (const label of labels) {
       const cell = element("th", "", label);
       cell.scope = "col";
+      cell.setAttribute("role", "columnheader");
       heading.append(cell);
     }
 
@@ -746,59 +765,34 @@ for (const label of [
     table.append(head);
 
     const body = element("tbody");
+    body.setAttribute("role", "rowgroup");
 
-items.forEach((item, index) => {
-  const row = element("tr");
+    items.forEach((item, index) => {
+      const row = element("tr");
+      row.setAttribute("role", "row");
+      row.dataset.riMarketContract = item.contract;
+      row.dataset.riMarketCapAtCheck = item.market_cap_at_check_usd ?? "";
+      row.dataset.riSavedMarketCap = item.market_cap_usd ?? "";
 
-  row.dataset.riMarketContract = item.contract;
-  row.dataset.riMarketStart = "3";
-
-  row.dataset.riSavedMarketCap =
-    item.market_cap_usd == null
-      ? ""
-      : String(item.market_cap_usd);
-
-  row.append(
-    element(
-      "td",
-      "",
-      String(offset + index + 1)
-    )
-  );
-
-      // Použije existujúce obrázky, názov a Copy CA.
+      const rank = element("td", "", String(offset + index + 1));
       const tokenCell = riTrendingTokenCell(item);
+      tokenCell.querySelector(".ri-trend-score")?.remove();
 
-      // V tejto tabuľke má skóre vlastný stĺpec.
-      tokenCell.querySelector(
-        ".ri-trend-score"
-      )?.remove();
+      const score = element("td");
+      score.append(trendingScoreBadge(item));
 
-      row.append(tokenCell);
+      const marketCap = element("td", "", money(item.market_cap_usd));
+      marketCap.dataset.riMarketField = "marketCapUsd";
 
-      const scoreCell = element("td");
-      scoreCell.append(trendingScoreBadge(item));
-      row.append(scoreCell);
+      const change = element("td", "ri-inspected-change", "—");
 
-      for (const value of [
-        money(item.market_cap_usd),
-        money(item.liquidity_usd),
-        money(item.volume_24h_usd)
-      ]) {
-        row.append(element("td", "", value));
-      }
+      const liquidity = element("td", "", money(item.liquidity_usd));
+      liquidity.dataset.riMarketField = "liquidityUsd";
 
-      const actions = element("td");
-row.append(
-  inspectedAgeCell(item),
-  inspectedLaunchCell(item)
-);
+      const volume = element("td", "", money(item.volume_24h_usd));
+      volume.dataset.riMarketField = "volume24hUsd";
 
-      const analyzeLink = scannerLink(
-        item,
-        "ri-trend-row-analyze"
-      );
-
+      const analyzeLink = scannerLink(item, "ri-trend-row-analyze");
       analyzeLink.textContent = "Analyze";
 
       const tradeButton = element(
@@ -808,26 +802,41 @@ row.append(
       );
 
       tradeButton.type = "button";
+      tradeButton.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
 
-      tradeButton.addEventListener(
-        "click",
-        event => {
-          event.preventDefault();
-          event.stopPropagation();
+        window.RI_TRADING?.open(
+          item.contract,
+          item.symbol || item.name || "TOKEN"
+        );
+      });
 
-          window.RI_TRADING?.open(
-            item.contract,
-            item.symbol || item.name || "TOKEN"
-          );
-        }
-      );
+      const actionGroup = element("div", "ri-inspected-action-group");
+      actionGroup.append(analyzeLink, tradeButton);
 
-      actions.append(
-        analyzeLink,
-        tradeButton
-      );
+      const actions = element("td", "ri-inspected-actions");
+      actions.append(actionGroup);
 
-      row.append(actions);
+      const cells = [
+        rank,
+        tokenCell,
+        score,
+        marketCap,
+        change,
+        liquidity,
+        volume,
+        inspectedAgeCell(item),
+        inspectedLaunchCell(item),
+        actions
+      ];
+
+      cells.forEach((cell, column) => {
+        cell.setAttribute("role", "cell");
+        cell.dataset.label = labels[column];
+        row.append(cell);
+      });
+
       body.append(row);
     });
 
@@ -1252,6 +1261,195 @@ designStyle.textContent = `
 `;
 
 document.head.appendChild(designStyle);
+
+const inspectedStyle = document.createElement("style");
+
+inspectedStyle.textContent = `
+  #trendingRoot .ri-inspected-scroll {
+    container-type: inline-size;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: visible;
+  }
+
+  #trendingRoot .ri-inspected-table {
+    table-layout: fixed;
+    min-width: 0;
+  }
+
+  #trendingRoot .ri-inspected-table th,
+  #trendingRoot .ri-inspected-table td {
+    padding-inline: 5px;
+  }
+
+  #trendingRoot .ri-inspected-table th {
+    box-sizing: border-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #trendingRoot .ri-inspected-table th:nth-child(1) { width: 3%; }
+  #trendingRoot .ri-inspected-table th:nth-child(2) { width: 19%; }
+  #trendingRoot .ri-inspected-table th:nth-child(3) { width: 6%; }
+  #trendingRoot .ri-inspected-table th:nth-child(4) { width: 8%; }
+  #trendingRoot .ri-inspected-table th:nth-child(5) { width: 9%; }
+  #trendingRoot .ri-inspected-table th:nth-child(6) { width: 7%; }
+  #trendingRoot .ri-inspected-table th:nth-child(7) { width: 8%; }
+  #trendingRoot .ri-inspected-table th:nth-child(8) { width: 7%; }
+  #trendingRoot .ri-inspected-table th:nth-child(9) { width: 16%; }
+  #trendingRoot .ri-inspected-table th:nth-child(10) { width: 17%; }
+
+  #trendingRoot .ri-inspected-table th:first-child {
+    border-top-left-radius: 17px;
+  }
+
+  #trendingRoot .ri-inspected-table th:last-child {
+    border-top-right-radius: 17px;
+  }
+
+  #trendingRoot .ri-inspected-table :is(
+    .ri-trend-token,
+    .ri-trend-token-details,
+    .ri-trend-name-row,
+    .ri-trend-name,
+    .ri-inspected-launch,
+    .ri-launch-card
+  ) {
+    min-width: 0;
+  }
+
+  #trendingRoot .ri-inspected-table .ri-trend-name-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+
+  #trendingRoot .ri-inspected-table :is(
+    .ri-trend-name,
+    .ri-trend-symbol,
+    .ri-finished-badge
+  ) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  #trendingRoot .ri-inspected-table .ri-inspected-change {
+    color: #a6bdb3;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  #trendingRoot .ri-inspected-table .ri-inspected-change[data-direction="up"] {
+    color: #48efb5;
+  }
+
+  #trendingRoot .ri-inspected-table .ri-inspected-change[data-direction="down"] {
+    color: #ff9a89;
+  }
+
+  #trendingRoot .ri-inspected-action-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding-inline-end: 4px;
+  }
+
+  #trendingRoot .ri-inspected-action-group > :is(a, button) {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    margin: 0;
+    padding: 6px 4px;
+    font-size: 12px;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+
+  @container (max-width: 1000px) {
+    #trendingRoot .ri-inspected-table,
+    #trendingRoot .ri-inspected-table tbody {
+      display: block;
+    }
+
+    #trendingRoot .ri-inspected-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    #trendingRoot .ri-inspected-table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 12px;
+      border-bottom: 1px solid rgba(159, 209, 187, 0.18);
+    }
+
+    #trendingRoot .ri-inspected-table tbody tr:first-child {
+      border-radius: 17px 17px 0 0;
+    }
+
+    #trendingRoot .ri-inspected-table tbody tr:last-child {
+      border-bottom: 0;
+      border-radius: 0 0 17px 17px;
+    }
+
+    #trendingRoot .ri-inspected-table td {
+      min-width: 0;
+      padding: 7px 4px;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    #trendingRoot .ri-inspected-table td:first-child {
+      align-self: center;
+      grid-column: 1 / -1;
+      grid-row: 1;
+      justify-self: end;
+    }
+
+    #trendingRoot .ri-inspected-table td:nth-child(2) {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      padding-inline-end: 34px;
+    }
+
+    #trendingRoot .ri-inspected-table td:nth-child(n+3):nth-child(-n+9)::before {
+      display: block;
+      margin-bottom: 4px;
+      color: #a6bdb3;
+      font-size: 11px;
+      font-weight: 400;
+      content: attr(data-label);
+    }
+
+    #trendingRoot .ri-inspected-table .ri-inspected-launch,
+    #trendingRoot .ri-inspected-table .ri-inspected-actions {
+      grid-column: 1 / -1;
+    }
+
+    #trendingRoot .ri-inspected-action-group {
+      padding-inline-end: 0;
+      gap: 8px;
+    }
+
+    #trendingRoot .ri-inspected-action-group > :is(a, button) {
+      min-height: 44px;
+    }
+  }
+`;
+
+document.head.appendChild(inspectedStyle);
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
