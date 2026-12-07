@@ -4,6 +4,43 @@
 <head>
   <meta charset="UTF-8">
 
+  <script>
+    (() => {
+      const url = new URL(window.location.href);
+      const state = url.searchParams.get("state");
+      const code = url.searchParams.get("code");
+      const error = url.searchParams.get("error");
+
+      if (!/^[A-Za-z0-9_-]{43}$/.test(state || "") || (!code && !error)) {
+        return;
+      }
+
+      for (const name of ["code", "state", "error", "error_description"]) {
+        url.searchParams.delete(name);
+      }
+
+      history.replaceState(history.state, "", url);
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action =
+          "https://bagvyr-api.megafunhousetv.workers.dev/api/x/oauth/callback";
+
+        for (const [name, value] of [["state", state], ["code", code || ""]]) {
+          const field = document.createElement("input");
+          field.type = "hidden";
+          field.name = name;
+          field.value = value;
+          form.append(field);
+        }
+
+        document.body.append(form);
+        form.submit();
+      }, { once: true });
+    })();
+  </script>
+
   <meta
     name="viewport"
     content="width=device-width, initial-scale=1.0"
