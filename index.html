@@ -26,6 +26,28 @@
   <link rel="stylesheet" href="trade.css?v=5">
   <link rel="stylesheet" href="scanner-analysis.css?v=5">
 
+  <script>
+    if (new URLSearchParams(window.location.search).get("tg") === "1") {
+      document.documentElement.dataset.riEntry = "telegram";
+    }
+  </script>
+
+  <style>
+    @media (max-width: 700px) {
+      html[data-ri-entry="telegram"] {
+        scroll-behavior: auto;
+      }
+
+      html[data-ri-entry="telegram"] .site-header {
+        position: static;
+      }
+
+      html[data-ri-entry="telegram"] #resultsSection {
+        scroll-margin-top: 12px;
+      }
+    }
+  </style>
+
   <style>
     html {
       scroll-behavior: smooth;
@@ -5951,7 +5973,7 @@
   <script src="recent.js?v=2"></script>
   <script src="dev-history.js?v=3"></script>
   <script src="scanner-analysis.js?v=15"></script>
-  <script src="app.js?v=44"></script>
+  <script src="app.js?v=45"></script>
   <script src="search.js?v=2"></script>
 
 

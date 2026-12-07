@@ -663,8 +663,12 @@ startMarketRefresh(
 );
 
     window.setTimeout(() => {
+      const telegramMobile =
+        document.documentElement.dataset.riEntry === "telegram" &&
+        window.matchMedia("(max-width: 700px)").matches;
+
       elements.resultsSection?.scrollIntoView({
-        behavior: "smooth",
+        behavior: telegramMobile ? "auto" : "smooth",
         block: "start"
       });
     }, 100);
