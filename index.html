@@ -27,9 +27,21 @@
   <link rel="stylesheet" href="scanner-analysis.css?v=5">
 
   <script>
-    if (new URLSearchParams(window.location.search).get("tg") === "1") {
+    (() => {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("tg") !== "1") return;
+
       document.documentElement.dataset.riEntry = "telegram";
-    }
+
+      if (
+        window.matchMedia("(max-width: 700px)").matches &&
+        url.searchParams.has("ca") &&
+        url.hash === "#scanner"
+      ) {
+        url.hash = "";
+        window.history.replaceState(window.history.state, "", url);
+      }
+    })();
   </script>
 
   <style>
@@ -42,8 +54,9 @@
         position: static;
       }
 
-      html[data-ri-entry="telegram"] #resultsSection {
-        scroll-margin-top: 12px;
+      html[data-ri-entry="telegram"]
+      #scannerPage.ri-results-mode .scanner-section {
+        min-height: 0;
       }
     }
   </style>
@@ -5868,12 +5881,7 @@
 
 
         function getPageFromHash() {
-
-          const hash =
-            window.location.hash
-              .replace("#", "")
-              .trim();
-
+          const hash = window.location.hash.replace("#", "").trim();
 
           if (
             hash === "scanner" ||
@@ -5883,14 +5891,15 @@
             hash === "about" ||
             hash === "home"
           ) {
-
             return hash;
-
           }
 
+          const telegramMobile =
+            document.documentElement.dataset.riEntry === "telegram" &&
+            window.matchMedia("(max-width: 700px)").matches &&
+            new URLSearchParams(window.location.search).has("ca");
 
-          return "home";
-
+          return !hash && telegramMobile ? "scanner" : "home";
         }
 
 
@@ -5973,7 +5982,7 @@
   <script src="recent.js?v=2"></script>
   <script src="dev-history.js?v=3"></script>
   <script src="scanner-analysis.js?v=15"></script>
-  <script src="app.js?v=45"></script>
+  <script src="app.js?v=46"></script>
   <script src="search.js?v=2"></script>
 
 

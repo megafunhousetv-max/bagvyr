@@ -662,16 +662,18 @@ startMarketRefresh(
   contract
 );
 
-    window.setTimeout(() => {
-      const telegramMobile =
-        document.documentElement.dataset.riEntry === "telegram" &&
-        window.matchMedia("(max-width: 700px)").matches;
+    const telegramMobile =
+      document.documentElement.dataset.riEntry === "telegram" &&
+      window.matchMedia("(max-width: 700px)").matches;
 
-      elements.resultsSection?.scrollIntoView({
-        behavior: telegramMobile ? "auto" : "smooth",
-        block: "start"
-      });
-    }, 100);
+    if (!telegramMobile) {
+      window.setTimeout(() => {
+        elements.resultsSection?.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+      }, 100);
+    }
 
   } catch (error) {
     console.error(
