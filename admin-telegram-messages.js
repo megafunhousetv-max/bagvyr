@@ -704,7 +704,6 @@
 
         element(
           "small",
-
           user.username
             ? "@" + user.username
             : user.blocked
@@ -712,6 +711,49 @@
               : "Name unavailable"
         )
       );
+
+      if (kind === "groups" && !user.blocked) {
+        const linkButton = element("button", "Show link");
+        linkButton.type = "button";
+        linkButton.setAttribute(
+          "aria-label",
+          "Show Telegram link for " + (user.name || user.id)
+        );
+
+        linkButton.onclick = async () => {
+          linkButton.disabled = true;
+          linkButton.textContent = "Loading…";
+
+          try {
+            const result = await api("/group-link", {
+              chat_id: String(user.id)
+            });
+
+            if (!linkButton.isConnected) return;
+
+            if (
+              typeof result?.url !== "string" ||
+              !/^https:\/\/t\.me\/(?:[A-Za-z0-9_]{1,32}|(?:\+|joinchat\/)[A-Za-z0-9_-]+)$/.test(result.url)
+            ) {
+              linkButton.replaceWith(element("small", "Link unavailable"));
+              return;
+            }
+
+            const link = element("a", "Open group ↗");
+            link.href = result.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.title = result.url;
+            linkButton.replaceWith(link);
+          } catch {
+            if (!linkButton.isConnected) return;
+            linkButton.textContent = "Retry link";
+            linkButton.disabled = false;
+          }
+        };
+
+        person.append(linkButton);
+      }
 
       row.append(
         cell,
