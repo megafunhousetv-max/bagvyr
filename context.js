@@ -412,6 +412,34 @@
     `;
   }
 
+    function renderChartAnalysis(analysis) {
+    if (!analysis || typeof analysis.summary !== "string" || !analysis.summary.trim()) {
+      return "";
+    }
+
+    const colors = {
+      "Steady trend": "#8ee4bb",
+      "Weak momentum": "#ffca76",
+      "Sharp sell-off": "#ff989f",
+      "Mixed movement": "inherit",
+      "Limited history": "inherit"
+    };
+    const label = Object.hasOwn(colors, analysis.label) ? analysis.label : "Mixed movement";
+
+    return `
+      <section aria-label="Chart Analysis"
+        style="border-top:1px solid rgba(151,213,186,.2);margin-top:14px;padding-top:12px">
+        <h4 style="margin:0 0 6px;font-size:inherit">
+          Chart Analysis
+          <span style="display:inline-block;margin-left:8px;color:${colors[label]};font-weight:500">
+            ${escape(label)}
+          </span>
+        </h4>
+        <p style="margin:0;line-height:1.55;overflow-wrap:anywhere">${escape(analysis.summary)}</p>
+      </section>
+    `;
+  }
+
   function renderResult(result) {
     root().riProjectVerification = result.project_verification
       ? { ...result.project_verification, contract: result.contract || currentCA }
@@ -520,6 +548,8 @@
 
             <p>${escape(result.summary)}</p>
           </div>
+
+          ${renderChartAnalysis(result.chart_analysis)}
 
           ${
             mainLinks
