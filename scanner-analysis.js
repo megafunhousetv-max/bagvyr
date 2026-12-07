@@ -5,7 +5,7 @@
   const wallets = [
     ["distribution", "Distribution"],
     ["holders", "Top holders"],
-    ["insiders", "Insider networks"],
+    ["insiders", "Linked wallets"],
     ["bundlers", "Bundler wallets"],
     ["kol", "KOL Holdings"],
     ["creator", "Creator & history"]
@@ -91,8 +91,8 @@
           <section class="rsa-card">${head("Top holders","people")}<div data-holder-table></div></section>
         </div>
         <div data-wallet-panel="insiders" hidden>
-          ${head("Insider networks","people")}
-          ${metrics([["Insiders detected","insidersDetected","people"],["Networks","rsaNetworkCount","supply"]],"rsa-two")}
+          ${head("Linked wallets","people")}
+          ${metrics([["Linked wallets","insidersDetected","people"],["Networks","rsaNetworkCount","supply"]],"rsa-two")}
           <div class="rsa-table"><table><thead><tr><th>Network</th><th>Type</th><th>Accounts</th><th>Token holdings</th><th>Share of supply</th></tr></thead><tbody data-networks></tbody></table></div>
           <small>Transfer connections do not confirm insider ownership. Networks may overlap.</small>
         </div>
