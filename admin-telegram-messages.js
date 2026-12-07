@@ -714,45 +714,67 @@
 
       if (kind === "groups" && !user.blocked) {
         const linkButton = element("button", "Show link");
+        const notice = element("small");
+        let createInvite = false;
+
         linkButton.type = "button";
-        linkButton.setAttribute(
-          "aria-label",
-          "Show Telegram link for " + (user.name || user.id)
-        );
+        notice.setAttribute("role", "status");
 
         linkButton.onclick = async () => {
           linkButton.disabled = true;
-          linkButton.textContent = "Loading…";
+          linkButton.textContent = createInvite ? "Creating…" : "Loading…";
+          notice.textContent = "";
 
           try {
-            const result = await api("/group-link", {
-              chat_id: String(user.id)
+            const query = new URLSearchParams({
+              group_link: String(user.id)
             });
 
+            if (createInvite) query.set("create_invite", "1");
+
+            const result = await api("/users?" + query.toString());
             if (!linkButton.isConnected) return;
 
             if (
-              typeof result?.url !== "string" ||
-              !/^https:\/\/t\.me\/(?:[A-Za-z0-9_]{1,32}|(?:\+|joinchat\/)[A-Za-z0-9_-]+)$/.test(result.url)
+              typeof result?.url === "string" &&
+              /^https:\/\/t\.me\/(?:[A-Za-z0-9_]{1,32}|(?:\+|joinchat\/)[A-Za-z0-9_-]+)$/.test(result.url)
             ) {
-              linkButton.replaceWith(element("small", "Link unavailable"));
+              const link = element("a", "Open group ↗");
+              link.href = result.url;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.title = result.url;
+
+              const value = element("small", result.url);
+              value.style.whiteSpace = "normal";
+              value.style.overflowWrap = "anywhere";
+
+              linkButton.replaceWith(link, value);
               return;
             }
 
-            const link = element("a", "Open group ↗");
-            link.href = result.url;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            link.title = result.url;
-            linkButton.replaceWith(link);
-          } catch {
-            if (!linkButton.isConnected) return;
-            linkButton.textContent = "Retry link";
-            linkButton.disabled = false;
+            if (result?.canRequestInvite === true) {
+              createInvite = true;
+              notice.textContent = "No existing link available to the bot.";
+              return;
+            }
+
+            notice.textContent = Array.isArray(result?.groups)
+              ? "Group links require the updated Worker."
+              : "Telegram did not return a link.";
+          } catch (error) {
+            if (linkButton.isConnected) {
+              notice.textContent = error?.message || "Link lookup failed.";
+            }
+          } finally {
+            if (linkButton.isConnected) {
+              linkButton.textContent = createInvite ? "Create invite" : "Show link";
+              linkButton.disabled = false;
+            }
           }
         };
 
-        person.append(linkButton);
+        person.append(linkButton, notice);
       }
 
       row.append(
