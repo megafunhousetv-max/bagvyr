@@ -1495,6 +1495,143 @@ inspectedStyle.textContent = `
       min-height: 44px;
     }
   }
+
+  @media (max-width: 700px) {
+    #trendingRoot .ri-trend-scroll.ri-inspected-scroll {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      margin-inline: 0;
+      overflow: visible;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table,
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody {
+      display: block;
+      box-sizing: border-box;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100%;
+      margin: 0;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody > tr {
+      position: relative;
+      display: grid !important;
+      grid-template: auto / repeat(2, minmax(0, 1fr)) !important;
+      gap: 10px 12px;
+      box-sizing: border-box;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100%;
+      margin: 0 0 12px;
+      padding: 12px;
+      border: 1px solid rgba(159, 209, 187, 0.22);
+      border-radius: 16px;
+      background: #081c15;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody > tr > td {
+      position: static;
+      display: block !important;
+      grid-area: auto !important;
+      justify-self: stretch;
+      align-self: stretch;
+      box-sizing: border-box;
+      width: auto !important;
+      min-width: 0 !important;
+      max-width: 100%;
+      margin: 0;
+      padding: 6px 0 0 !important;
+      border: 0;
+      border-top: 1px solid rgba(159, 209, 187, 0.12);
+      text-align: left !important;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody > tr > td:first-child {
+      position: absolute;
+      inset: 12px auto auto 12px;
+      width: 24px !important;
+      padding: 0 !important;
+      border: 0;
+      color: #a6bdb3;
+      font-size: 11px;
+      line-height: 40px;
+      text-align: center !important;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody > tr > td:nth-child(2),
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody > tr > .ri-inspected-launch,
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody > tr > .ri-inspected-actions {
+      grid-column: 1 / -1 !important;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody > tr > td:nth-child(2) {
+      padding: 0 0 0 30px !important;
+      border: 0;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody > tr > td::before {
+      content: none;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-table > tbody > tr > td:nth-child(n+3):nth-child(-n+9)::before {
+      display: block;
+      margin-bottom: 4px;
+      color: #a6bdb3;
+      font-size: 11px;
+      font-weight: 400;
+      content: attr(data-label);
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-trend-token,
+    #trendingRoot .ri-inspected-scroll .ri-trend-name-row {
+      width: 100%;
+      min-width: 0;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-trend-name-row > .ri-trend-name {
+      flex: 1;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-trend-symbol {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-launch-card {
+      max-width: none;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-action-group {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    #trendingRoot .ri-inspected-scroll .ri-inspected-action-group > :is(a, button) {
+      display: grid !important;
+      width: 100% !important;
+      min-width: 0;
+      min-height: 44px;
+    }
+  }
 `;
 
 document.head.appendChild(inspectedStyle);
