@@ -47,6 +47,7 @@
   );
 
   let ca = "";
+  let launchPlatform = "";
   let revision = 0;
 
   let timer;
@@ -90,6 +91,23 @@
     }
 
     return element;
+  }
+
+  function showPlatform(element) {
+    if (!launchPlatform) return false;
+
+    element.dataset.state = "platform";
+    element.setAttribute("aria-busy", "false");
+    element.title = "";
+    element.innerHTML = `
+      <span class="ri-bonding__icon">${clock}</span>
+      <div class="ri-bonding__content">
+        <strong>${esc(launchPlatform)}</strong>
+        <small>Launch platform · bonding status unavailable</small>
+      </div>
+    `;
+    element.hidden = false;
+    return true;
   }
 
   function showLoading() {
@@ -151,7 +169,7 @@
       age > 90000 ||
       age < -60000
     ) {
-      element.hidden = true;
+      if (!showPlatform(element)) element.hidden = true;
       return;
     }
 
@@ -269,7 +287,7 @@
     }
 
     if (!body) {
-      element.hidden = true;
+      if (!showPlatform(element)) element.hidden = true;
       return;
     }
 
@@ -284,7 +302,7 @@
 
     expiryTimer = setTimeout(
       () => {
-        element.hidden = true;
+        if (!showPlatform(element)) element.hidden = true;
       },
 
       Math.max(
@@ -373,7 +391,9 @@
       }
 
       render(data);
-      quickRetries = 0;
+      if (["bonding", "migrated", "migration_pending"].includes(root()?.dataset.state)) {
+        quickRetries = 0;
+      }
 
     } catch {
       // Hide the initial loader if this request fails.
@@ -386,13 +406,13 @@
 
         if (
           element?.dataset.state ===
-          "loading"
+          "loading" &&
+          !showPlatform(element)
         ) {
           element.setAttribute(
             "aria-busy",
             "false"
           );
-
           element.hidden = false;
 
           const heading =
@@ -428,7 +448,10 @@
           element?.dataset.state ===
           "loading";
 
-        if (waiting && quickRetries < 2) {
+        if (
+          (waiting || element?.dataset.state === "platform") &&
+          quickRetries < 2
+        ) {
           quickRetries++;
 
           delay =
@@ -483,7 +506,7 @@
     }
   }
 
-  function show(value) {
+  function show(value, platform) {
     const contract = String(
       value || ""
     ).trim();
@@ -494,7 +517,11 @@
       return;
     }
 
-       ca = contract;
+    ca = contract;
+    const platformName = typeof platform === "string" ? platform.trim() : "";
+    launchPlatform = platformName && !/^(?:unknown|unavailable|n\/a|null|none|[-—]+)$/i.test(platformName)
+      ? platformName
+      : "";
     quickRetries = 0;
 
     const current =
@@ -519,7 +546,8 @@
 
     event => {
       show(
-        event.detail?.ca
+        event.detail?.ca,
+        event.detail?.launchPlatform
       );
     }
   );

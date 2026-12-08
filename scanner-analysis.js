@@ -50,7 +50,7 @@
   const meter = `<span class="rsa-meter" aria-hidden="true"><i></i></span>`;
   const market = [
     ["Market cap","marketCap","cap"],["Liquidity","liveLiquidity","liquidity"],
-    ["24h volume","liveVolume24h","cap"],["Price","livePrice","price"],["From peak","dropFromPeak","drop"]
+    ["24h volume","liveVolume24h","cap"],["Price","livePrice","price"],["From peak at scan","dropFromPeak","drop"]
   ];
   const supply = [["Creator","Dev holdings"],["Insiders","Insider holdings"],["Bundlers","Bundler holdings"],["KOL","KOL holdings"],["Smart money","Smart money"]];
   let dashboard;

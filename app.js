@@ -738,10 +738,22 @@ function renderAnalysis(data) {
     data
   );
 
-  renderQuickStats(
+  const launchPlatform = renderQuickStats(
     token,
     holders,
     data
+  );
+
+  const scanMarket = data.market || {};
+  const peak = riHighlightNumber(scanMarket.peakMarketCap);
+  const drop = riHighlightNumber(scanMarket.dropFromPeakPercent);
+  const prefix = scanMarket.athEstimated ? "~" : "";
+
+  setText(elements.peakMarketCap,
+    peak === null ? "—" : prefix + formatCurrencyCompact(peak)
+  );
+  setText(elements.dropFromPeak,
+    drop === null ? "—" : prefix + formatPercentage(drop)
   );
 
   renderSecurity(
@@ -778,7 +790,8 @@ function renderAnalysis(data) {
         ca:
           token.contractAddress ||
           data.contractAddress ||
-          state.currentContract
+          state.currentContract,
+        launchPlatform
       }
     })
   );
@@ -1773,10 +1786,11 @@ function renderQuickStats(
           state.currentContract
         );
 
-  setText(
-    elements.launchPlatform,
-    platform || "Unknown"
-  );
+  const launchPlatform = platform || "Unknown";
+
+  setText(elements.launchPlatform, launchPlatform);
+
+  return launchPlatform;
 }
 
 
@@ -4973,46 +4987,15 @@ async function refreshMarket() {
 
 
     /*
-      HISTORICAL PEAK MC
+      Historical peak and drop belong to the completed scan.
+      Live price, market cap, liquidity and volume refresh independently.
     */
 
-    const peakMarketCap =
-      firstNumber([
-        data.peakMarketCap
-      ]);
+    const scanMarketStatus = state.currentAnalysis?.market?.marketStatus;
 
-    setText(
-      elements.peakMarketCap,
-      peakMarketCap === null
-        ? "—"
-        : (data.athEstimated ? "~" : "") + formatCurrencyCompact(peakMarketCap)
-    );
-
-    /*
-      DROP FROM PEAK
-    */
-
-    const dropFromPeak =
-      firstNumber([
-        data.dropFromPeakPercent
-      ]);
-
-    setText(
-      elements.dropFromPeak,
-      dropFromPeak === null
-        ? "—"
-        : (data.athEstimated ? "~" : "") + formatPercentage(dropFromPeak)
-    );
-
-    /*
-      MARKET STATUS
-    */
-
-    if (
-      data.marketStatus
-    ) {
+    if (scanMarketStatus) {
       const marketStatus =
-        String(data.marketStatus)
+        String(scanMarketStatus)
           .replaceAll("_", " ")
           .toUpperCase();
 
@@ -8238,9 +8221,7 @@ function renderAnalysisHighlights(
   );
 
   const drop = riHighlightNumber(
-    market.dropFromPeakPercent,
-    data.market?.dropFromPeakPercent,
-    data.marketExitAnalysis?.dropFromPeakPercent
+    data.market?.dropFromPeakPercent
   );
 
   const top = riHighlightNumber(
