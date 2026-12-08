@@ -911,6 +911,15 @@ updateTargetValue();
           );
         }
 
+        if (
+          data.token.decimals_verified !== true ||
+          !Number.isInteger(data.token.decimals) ||
+          data.token.decimals < 0 ||
+          data.token.decimals > 18
+        ) {
+          throw new Error("Token decimals could not be verified. Reload the token.");
+        }
+
         state.token = data;
 
         data.holders = data.holders
@@ -1014,10 +1023,11 @@ function marketIsFresh(market) {
     return false;
   }
 
-  const age =
-    performance.now() - market.received_at_ms;
+  const localAge = performance.now() - market.received_at_ms;
+  const snapshotAge = Date.now() - Date.parse(market.fetched_at);
 
-  return age >= 0 && age <= 15000;
+  return localAge >= 0 && localAge <= 15000 &&
+    snapshotAge >= -5000 && snapshotAge <= 30000;
 }
 
     function scheduleMarket(delay = 1000) {
@@ -1493,14 +1503,22 @@ if (
     Date.parse(snapshot.fetched_at)
   )
 ) {
-  market = {
+  const fromQuote = {
     ...snapshot,
     received_at_ms: performance.now()
   };
 
-} else if (
-  state.market?.contract === ca
-) {
+  if (
+    marketIsFresh(fromQuote) &&
+    (!marketIsFresh(state.market) ||
+      Date.parse(fromQuote.fetched_at) >= Date.parse(state.market.fetched_at))
+  ) {
+    market = fromQuote;
+  } else if (marketIsFresh(state.market)) {
+    market = { ...state.market };
+  }
+
+} else if (marketIsFresh(state.market)) {
   market = { ...state.market };
 }
 
@@ -1577,7 +1595,14 @@ const modelErrors = {
     "Loading pool data timed out. Try again."
 };
 
-const modelReason = !freshMarket
+const noModeledPools =
+  mcReport?.pools?.length === 0 &&
+  mcReport?.unsupportedPools?.length > 0 &&
+  mcReport.unsupportedPools.every(pool => pool.reason === "unsupported_pool_type");
+
+const modelReason = noModeledPools
+  ? "The quoted route uses pools outside the supported PumpSwap model."
+  : !freshMarket
   ? "A fresh market reference could not be loaded."
 
   : !finite(market?.market_cap) ||
