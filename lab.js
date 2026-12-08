@@ -1601,7 +1601,7 @@ const noModeledPools =
   mcReport.unsupportedPools.every(pool => pool.reason === "unsupported_pool_type");
 
 const modelReason = noModeledPools
-  ? "The quoted route uses pools outside the supported PumpSwap model."
+  ? "The quoted route uses pools outside the supported PumpSwap and Pump.fun bonding curve models."
   : !freshMarket
   ? "A fresh market reference could not be loaded."
 
@@ -1637,7 +1637,7 @@ const modeled =
   freshMarket &&
   finite(market.market_cap) &&
   market.market_cap > 0 &&
-  model?.protocol === "PumpSwap" &&
+  ["PumpSwap", "Pump.fun bonding curve"].includes(model?.protocol) &&
   finite(model.priceRatio) &&
   model.priceRatio <= 1;
 
@@ -1746,7 +1746,7 @@ const fields = [
 note.textContent =
   (
     modeled
-      ? `MC is modeled only for the reference PumpSwap pool (${model.pool}). ` +
+      ? `MC is modeled only for the reference ${model.protocol} (${model.pool}). ` +
         "Uses the share of this sale routed into that pool. " +
         "Not a combined market-wide price. "
 
