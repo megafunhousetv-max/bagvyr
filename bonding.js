@@ -164,19 +164,22 @@
     const age =
       Date.now() - fetched;
 
+    const verifiedMigration =
+      data.status === "migrated" &&
+      ADDRESS.test(data.migrated_pool || "");
+
     if (
       !Number.isFinite(fetched) ||
-      age > 90000 ||
-      age < -60000
+      age < -60000 ||
+      (!verifiedMigration && age > 90000) ||
+      (data.status === "migrated" && !verifiedMigration)
     ) {
-      if (!showPlatform(element)) element.hidden = true;
+      if (element.dataset.state !== "migrated" &&
+          !showPlatform(element)) element.hidden = true;
       return;
     }
 
     let body = "";
-
-    element.dataset.state =
-      data.status;
 
     if (
       data.status === "bonding" &&
@@ -246,6 +249,7 @@
         pumpswap: "PumpSwap",
         raydium: "Raydium",
         meteora: "Meteora",
+        "meteora-damm-v2": "Meteora DAMM v2",
         orca: "Orca"
       };
 
@@ -287,30 +291,29 @@
     }
 
     if (!body) {
-      if (!showPlatform(element)) element.hidden = true;
+      if (element.dataset.state !== "migrated" &&
+          !showPlatform(element)) element.hidden = true;
       return;
     }
 
+    element.dataset.state = data.status;
     element.innerHTML = body;
     element.hidden = false;
 
-    element.title =
-      "Provider snapshot checked " +
-      new Date(
-        fetched
-      ).toLocaleTimeString();
+    element.title = verifiedMigration
+      ? "Migration verified " + new Date(fetched).toLocaleString()
+      : "Provider snapshot checked " + new Date(fetched).toLocaleTimeString();
 
-    expiryTimer = setTimeout(
-      () => {
-        if (!showPlatform(element)) element.hidden = true;
-      },
-
-      Math.max(
-        1,
-        90000 - age
-      )
-    );
+    if (!verifiedMigration) {
+      expiryTimer = setTimeout(
+        () => {
+          if (!showPlatform(element)) element.hidden = true;
+        },
+        Math.max(1, 90000 - age)
+      );
+    }
   }
+
 
   async function refresh(current) {
     if (
@@ -376,7 +379,8 @@
         await response.json();
 
       if (
-        current !== revision
+        current !== revision ||
+        controller !== active
       ) {
         return;
       }

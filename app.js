@@ -8546,13 +8546,11 @@ function riRenderTokenFees(data = null) {
       ),
 
     riCreatorFee:
-      trading?.creator_enabled === false &&
-      trading?.creator_percent === 0
-        ? "Disabled · 0%"
-        : riFeePercent(
-            trading?.creator_percent
-          )
+      trading?.creator_enabled === false
+        ? (trading.creator_percent === 0 ? "Disabled · 0%" : "Not applicable")
+        : riFeePercent(trading?.creator_percent)
   };
+
 
   for (
     const [id, value] of
@@ -8691,8 +8689,9 @@ async function riLoadTokenFees() {
 
   const markStale = () => {
     const message = riFeeLastGood
-      ? "Refresh unavailable. Showing last verified fees."
+      ? "Some fee data is unavailable. Showing verified values while retrying…"
       : "Some fee data is unavailable. Retrying…";
+
 
     card.title = message;
     riFeeText("riFeeUpdated", message);
@@ -8702,6 +8701,7 @@ async function riLoadTokenFees() {
     const response = await fetch(
       `${CONFIG.API_BASE}/api/token-fees?ca=${encodeURIComponent(ca)}`,
       {
+        cache: "no-store",
         signal: controller.signal
       }
     );
@@ -8730,29 +8730,27 @@ async function riLoadTokenFees() {
       return;
     }
 
-    const complete =
-      riFeePercent(
-        data.transfer?.percent
-      ) !== "—" &&
-      riFeePercent(
-        data.trading?.pool_percent
-      ) !== "—" &&
-      riFeePercent(
-        data.trading?.creator_percent
-      ) !== "—";
+    const hasTransfer = riFeePercent(data.transfer?.percent) !== "—";
+    const hasTrading = riFeePercent(data.trading?.pool_percent) !== "—";
+    const hasCreator = data.trading?.creator_enabled === false ||
+      riFeePercent(data.trading?.creator_percent) !== "—";
+    const complete = hasTransfer && hasTrading && hasCreator;
+
+    const previous = riFeeLastGood;
+    const displayed = {
+      ...data,
+      transfer: hasTransfer ? data.transfer : previous?.transfer ?? null,
+      // Keep all trading rates and the pool address from the same response.
+      trading: hasTrading ? data.trading : previous?.trading ?? null
+    };
+
+    if (displayed.transfer || displayed.trading) riFeeLastGood = displayed;
+    riRenderTokenFees(displayed);
 
     if (complete) {
-      riFeeLastGood = data;
-      riRenderTokenFees(data);
       card.title = "";
-
     } else {
       retrySoon = true;
-
-      riRenderTokenFees(
-        riFeeLastGood || data
-      );
-
       markStale();
     }
 
