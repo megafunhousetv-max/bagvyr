@@ -66,7 +66,9 @@
         !Array.isArray(data.items)) {
       const code = /^[A-Z_0-9]{1,40}$/.test(data?.code || "") ? data.code : "";
       const message = data?.error || "Dev Sold unavailable. Try again shortly.";
-      throw new Error(code ? message + " (" + code + ")" : message);
+      const permanent = [400, 404, 405].includes(response.status) ||
+        /^(?:ALCHEMY_NOT_CONFIGURED|ALCHEMY_HTTP_40[13]|ALCHEMY_REDIRECT_\d+|INVALID_CURSOR)$/.test(code);
+      throw Object.assign(new Error(code ? message + " (" + code + ")" : message), { permanent });
     }
     return data;
   }
@@ -97,14 +99,13 @@
           <div class="ds-title"><h3>Dev Sold</h3><span class="ds-badge">PREMIUM</span></div>
           <p class="ds-caption">Sales of this token from the creator wallet.</p>
         </div>
-        <div class="ds-actions"><button type="button" data-load hidden>Retry</button></div>
       </div>
       <p class="ds-status" data-status role="status">Checking Premium access…</p>
       <div data-result hidden>
         <div class="ds-metrics">
           <div><span>Tokens sold</span><strong data-total>—</strong></div>
           <div><span>Share of current supply</span><strong data-share>—</strong></div>
-<div class="ds-actions"><button type="button" data-more hidden>Load older transactions</button></div>
+<div><span>Sell transactions</span><strong data-count>—</strong></div>
           <div><span>Last sell</span><strong data-time>—</strong></div>
         </div>
         <div class="ds-scroll" data-table hidden>
@@ -113,7 +114,6 @@
             <tbody></tbody>
           </table>
         </div>
-        <div class="ds-actions"><button type="button" data-more hidden>Load older transactions</button></div>
       </div>
     `;
     anchor.before(root);
@@ -186,7 +186,6 @@
       if (busy) return;
       const { signal } = controller;
       busy = true;
-      q("load").hidden = true;
       q("status").textContent = cursor ? "Resuming history scan…" : "Scanning creator wallet history…";
       let pageCursor = cursor;
 
@@ -199,16 +198,18 @@
       try {
         do {
           let data;
-          for (let attempt = 0; attempt < 3; attempt++) {
+          for (let attempt = 0; ; attempt++) {
             if (signal.aborted || !root.isConnected) return;
             try {
               data = await loadPage(mint, pageCursor, signal);
               break;
             } catch (error) {
               if (signal.aborted || !root.isConnected) return;
-              if (error.locked || attempt === 2) throw error;
-              q("status").textContent = "Retrying history scan… " + decimal.format(checked) + " transactions checked so far.";
-              await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 800 : 2000));
+              if (error.locked || error.permanent) throw error;
+              const retrySeconds = Math.min(60, 2 ** Math.min(attempt + 1, 6));
+              q("status").textContent = "Data source temporarily unavailable · Retrying in " +
+                retrySeconds + "s · " + decimal.format(checked) + " transactions checked so far.";
+              await new Promise(resolve => setTimeout(resolve, retrySeconds * 1000));
             }
           }
           if (signal.aborted || !root.isConnected) return;
@@ -246,19 +247,14 @@
           q("result").hidden = true;
           q("status").textContent = error.message;
         } else {
-          next = pageCursor;
-          q("load").hidden = false;
-          q("load").textContent = next ? "Resume scan" : "Retry";
           q("status").textContent = checked
-            ? "History scan paused · " + decimal.format(checked) + " transactions checked so far."
+            ? "History incomplete · " + decimal.format(checked) + " transactions checked. " + error.message
             : error.message;
         }
       } finally {
         if (!signal.aborted && root.isConnected) busy = false;
       }
     }
-
-    q("load").addEventListener("click", () => void read(next));
 
     function start() {
       if (!root.isConnected) return;
@@ -284,7 +280,7 @@
           next = null;
           records.clear();
           root.querySelector("tbody").replaceChildren();
-          q("result").hidden = q("load").hidden = true;
+          q("result").hidden = true;
           if (nextUser) void read();
           else q("status").textContent = "Sign in with a Premium account to view Dev Sold.";
         }, 0);
