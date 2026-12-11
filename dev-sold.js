@@ -104,7 +104,7 @@
         <div class="ds-metrics">
           <div><span>Tokens sold</span><strong data-total>—</strong></div>
           <div><span>Share of current supply</span><strong data-share>—</strong></div>
-          <div><span>Sells</span><strong data-count>—</strong></div>
+<div class="ds-actions"><button type="button" data-more hidden>Load older transactions</button></div>
           <div><span>Last sell</span><strong data-time>—</strong></div>
         </div>
         <div class="ds-scroll" data-table hidden>
@@ -132,49 +132,54 @@
     let next = null, supply = null, checked = 0, busy = false;
     let userId, walletSource;
 
-    function display() {
+    function display(updateRows) {
       const rows = [...records.values()].sort((a, b) => (b.block_time ?? 0) - (a.block_time ?? 0));
       const places = rows[0]?.decimals ?? supply?.decimals;
       const total = rows.reduce((sum, row) => sum + BigInt(row.sold_raw), 0n);
       const denominator = supply?.decimals === places && digits.test(supply?.raw || "")
         ? BigInt(supply.raw) : 0n;
-      const share = denominator > 0n ? Number((total * 10000n + denominator / 2n) / denominator) / 100 : null;
+      const share = denominator > 0n
+        ? Number((total * 10000n + denominator / 2n) / denominator) / 100
+        : null;
 
-      q("total").textContent = rows.length ? amount(String(total), places, compact) : "0";
-      q("share").textContent = share === null || !Number.isFinite(share) ? "—" : share.toFixed(2) + "%";
-      q("count").textContent = String(rows.length);
-      q("time").textContent = rows[0]?.block_time ? clock.format(rows[0].block_time * 1000) : "—";
-      const source = walletSource === "direct_mint_authority"
-        ? " · Initial mint authority was the fee payer"
-        : "";
-      const transactionCount = checked === 1 ? "1 transaction" : checked + " transactions";
-      const summary = rows.length
-        ? "Sales found in " + transactionCount + " checked."
-        : "No sales found in the " + transactionCount + " checked.";
-      q("status").textContent = summary + (next ? " Older transactions are available." : "") + source;
-      root.querySelector(".ds-metrics").hidden = rows.length === 0;
-      const body = root.querySelector("tbody");
-      body.replaceChildren();
+      q("total").textContent = amount(String(total), places, compact);
+      q("share").textContent = share === null || !Number.isFinite(share) ? "Unavailable" : share.toFixed(2) + "%";
+      q("count").textContent = decimal.format(rows.length);
+      q("time").textContent = rows[0]?.block_time ? clock.format(rows[0].block_time * 1000) : "Unavailable";
 
-      for (const sale of rows) {
-        const tr = document.createElement("tr");
-        cell(tr, sale.block_time ? clock.format(sale.block_time * 1000) : "—");
-        cell(tr, amount(sale.sold_raw, sale.decimals, compact));
-        cell(tr, sale.proceeds_complete && Array.isArray(sale.received) && sale.received.length
-          ? sale.received.map(r => amount(r.raw, r.decimals) + " " + r.unit).join(" + ") : "—");
-        cell(tr, sale.evidence === "observed_swap" ? "Likely swap" : "Verified sell");
-        const link = document.createElement("a");
-        link.href = "https://solscan.io/tx/" + encodeURIComponent(sale.signature);
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "Solscan ↗";
-        cell(tr, "").append(link);
-        body.append(tr);
+      const progress = decimal.format(checked) + " wallet " + (checked === 1 ? "transaction" : "transactions") + " checked";
+      const result = rows.length
+        ? decimal.format(rows.length) + (rows.length === 1 ? " sell transaction found" : " sell transactions found")
+        : "No sales found";
+      const source = walletSource === "direct_mint_authority" ? " · Initial mint authority was the fee payer" : "";
+      q("status").textContent = next
+        ? "Scanning full history… " + progress + " · " + (rows.length ? result + " so far" : "No sales found yet")
+        : "History scan complete · " + progress + " · " + result + source;
+      root.querySelector(".ds-metrics").hidden = !rows.length;
+
+      if (updateRows) {
+        const body = root.querySelector("tbody");
+        body.replaceChildren();
+
+        for (const sale of rows) {
+          const tr = document.createElement("tr");
+          cell(tr, sale.block_time ? clock.format(sale.block_time * 1000) : "Unavailable");
+          cell(tr, amount(sale.sold_raw, sale.decimals, compact));
+          cell(tr, sale.proceeds_complete && Array.isArray(sale.received) && sale.received.length
+            ? sale.received.map(r => amount(r.raw, r.decimals) + " " + r.unit).join(" + ") : "Unavailable");
+          cell(tr, sale.evidence === "observed_swap" ? "Likely swap" : "Verified sell");
+          const link = document.createElement("a");
+          link.href = "https://solscan.io/tx/" + encodeURIComponent(sale.signature);
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = "Solscan ↗";
+          cell(tr, "").append(link);
+          body.append(tr);
+        }
       }
 
       q("table").hidden = !rows.length;
       q("result").hidden = false;
-      q("more").hidden = !next;
     }
 
     async function read(cursor = null) {
@@ -182,54 +187,78 @@
       const { signal } = controller;
       busy = true;
       q("load").hidden = true;
-      q("load").disabled = q("more").disabled = true;
-      q("status").textContent = cursor ? "Checking older transactions…" : "Checking creator sells…";
+      q("status").textContent = cursor ? "Resuming history scan…" : "Scanning creator wallet history…";
       let pageCursor = cursor;
+
+      if (!cursor) {
+        records.clear();
+        usedCursors.clear();
+        checked = 0;
+      }
+
       try {
-        for (let page = 0; page < 3; page++) {
-          const data = await loadPage(mint, pageCursor, signal);
+        do {
+          let data;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            if (signal.aborted || !root.isConnected) return;
+            try {
+              data = await loadPage(mint, pageCursor, signal);
+              break;
+            } catch (error) {
+              if (signal.aborted || !root.isConnected) return;
+              if (error.locked || attempt === 2) throw error;
+              q("status").textContent = "Retrying history scan… " + decimal.format(checked) + " transactions checked so far.";
+              await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 800 : 2000));
+            }
+          }
           if (signal.aborted || !root.isConnected) return;
 
+          const olderCursor = data.next_cursor ?? null;
+          if (olderCursor !== null && (
+            typeof olderCursor !== "string" || !olderCursor ||
+            olderCursor === pageCursor || usedCursors.has(olderCursor)
+          )) {
+            throw new Error("The data source returned an invalid history page.");
+          }
+
           if (!pageCursor) {
-            records.clear();
-            usedCursors.clear();
-            checked = 0;
             supply = data.supply;
             walletSource = data.wallet_source;
           } else {
             usedCursors.add(pageCursor);
           }
 
+          let updateRows = false;
           for (const sale of data.items) {
-            if (signature.test(sale?.signature || "") && digits.test(sale.sold_raw || "")) {
+            if (signature.test(sale?.signature || "") && digits.test(sale.sold_raw || "") &&
+                !records.has(sale.signature)) {
               records.set(sale.signature, sale);
+              updateRows = true;
             }
           }
-          next = typeof data.next_cursor === "string" && !usedCursors.has(data.next_cursor)
-            ? data.next_cursor : null;
           checked += Number.isSafeInteger(data.checked) ? data.checked : 0;
-          display();
-
-          if (cursor || !next || records.size || page === 2) break;
-          pageCursor = next;
-          q("status").textContent = checked + " wallet transactions checked · Checking older transactions…";
-        }
+          next = pageCursor = olderCursor;
+          display(updateRows);
+        } while (pageCursor);
       } catch (error) {
         if (signal.aborted || !root.isConnected) return;
-        q("load").hidden = Boolean(pageCursor) || error.locked === true;
-        q("status").textContent = error.name === "TimeoutError"
-          ? "The data source timed out. Try again shortly."
-          : error.message;
-      } finally {
-        if (!signal.aborted && root.isConnected) {
-          busy = false;
-          q("load").disabled = q("more").disabled = false;
+        if (error.locked) {
+          q("result").hidden = true;
+          q("status").textContent = error.message;
+        } else {
+          next = pageCursor;
+          q("load").hidden = false;
+          q("load").textContent = next ? "Resume scan" : "Retry";
+          q("status").textContent = checked
+            ? "History scan paused · " + decimal.format(checked) + " transactions checked so far."
+            : error.message;
         }
+      } finally {
+        if (!signal.aborted && root.isConnected) busy = false;
       }
     }
 
-    q("load").addEventListener("click", () => void read());
-    q("more").addEventListener("click", () => { if (next) void read(next); });
+    q("load").addEventListener("click", () => void read(next));
 
     function start() {
       if (!root.isConnected) return;
