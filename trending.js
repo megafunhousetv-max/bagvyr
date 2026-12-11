@@ -217,22 +217,12 @@ async function riRefreshBoardMarket() {
             );
           }
 
-          const createdAt = Date.parse(
-  result.token_created_at || ""
-);
-
-if (
-  Number.isFinite(createdAt) &&
-  createdAt > 0 &&
-  createdAt <= Date.now() &&
-  (
-    result.age_source === "pump_creation" ||
-    result.age_source === "first_indexed_pool"
-  )
-) {
-  snapshot.createdAt = createdAt;
-  snapshot.ageSource = result.age_source;
-}
+          const sourceAge = riInspectedAgeSnapshot(result);
+          const knownAge = riPreferInspectedAge(snapshot, sourceAge);
+          if (knownAge) {
+            snapshot.createdAt = knownAge.createdAt;
+            snapshot.ageSource = knownAge.ageSource;
+          }
 
           let received = 0;
 
@@ -405,79 +395,80 @@ function riAgeText(timestamp) {
   );
 }
 
+const riAgePriority = {
+  first_indexed_pool: 1,
+  mint_creation: 2,
+  pump_creation: 3
+};
+
+function riInspectedAgeSnapshot(item) {
+  const createdAt = Date.parse(item?.token_created_at || "");
+  return { createdAt, ageSource: item?.age_source };
+}
+
+function riPreferInspectedAge(first, next) {
+  const now = Date.now();
+  const valid = value => Boolean(Object.hasOwn(riAgePriority, value?.ageSource) &&
+    Number.isFinite(value.createdAt) && value.createdAt > 0 && value.createdAt <= now);
+
+  if (!valid(first)) return valid(next) ? next : null;
+  if (!valid(next)) return first;
+
+  const firstRank = riAgePriority[first.ageSource];
+  const nextRank = riAgePriority[next.ageSource];
+
+  if (nextRank === firstRank && next.ageSource === "first_indexed_pool") {
+    return next.createdAt < first.createdAt ? next : first;
+  }
+
+  return nextRank >= firstRank ? next : first;
+}
+
 function inspectedAgeCell(item) {
-  const cell = element(
-    "td",
-    "ri-inspected-age"
-  );
+  const cell = element("td", "ri-inspected-age");
+  const clock = element("span", "ri-age-clock", "◷");
+  clock.setAttribute("aria-hidden", "true");
+  cell.append(clock, element("span", "ri-age-value", "—"));
 
-  const clock = element(
-    "span",
-    "ri-age-clock",
-    "◷"
-  );
+  const age = riInspectedAgeSnapshot(item);
+  if (riPreferInspectedAge(null, age)) {
+    cell.dataset.riAgeTime = String(age.createdAt);
+    cell.dataset.riAgeSource = age.ageSource;
+  }
 
-  clock.setAttribute(
-    "aria-hidden",
-    "true"
-  );
-
-  cell.append(
-    clock,
-
-    element(
-      "span",
-      "ri-age-value",
-      "—"
-    )
-  );
-
+  riPaintInspectedAge(cell, riBoardLive.get(item.contract));
   return cell;
 }
 
-function riUpdateInspectedAge(row, snapshot) {
-  const cell = row.querySelector(
-    ".ri-inspected-age"
-  );
+function riPaintInspectedAge(cell, snapshot) {
+  const value = cell.querySelector(".ri-age-value");
+  if (!value) return;
 
-  if (!cell) return;
+  const saved = {
+    createdAt: Number(cell.dataset.riAgeTime),
+    ageSource: cell.dataset.riAgeSource
+  };
+  const age = riPreferInspectedAge(saved, snapshot);
 
-  const value = cell.querySelector(
-    ".ri-age-value"
-  );
-
-  const timestamp = snapshot.createdAt;
-
-  if (
-    !Number.isFinite(timestamp) ||
-    timestamp <= 0 ||
-    timestamp > Date.now()
-  ) {
+  if (!age) {
     value.textContent = "—";
-
-    cell.title =
-      "Token creation time unavailable.";
-
+    cell.title = "Token creation time unavailable.";
     return;
   }
 
-  const estimated =
-    snapshot.ageSource !== "pump_creation";
+  const estimated = age.ageSource === "first_indexed_pool";
+  value.textContent = (estimated ? "≈ " : "") + riAgeText(age.createdAt);
+  const label = estimated
+    ? "Earliest known pool; the token may be older. "
+    : age.ageSource === "pump_creation"
+      ? "Token creation time from Pump.fun. "
+      : "Solana mint initialization time. ";
+  cell.title = label + new Date(age.createdAt).toLocaleString();
+}
 
-  value.textContent =
-    (estimated ? "≈ " : "") +
-    riAgeText(timestamp);
-
-  cell.title =
-    (
-      estimated
-        ? (
-            "Age of the earliest pool returned by " +
-            "DexScreener; token creation may be earlier. "
-          )
-        : "Token creation time from Pump.fun. "
-    ) +
-    new Date(timestamp).toLocaleString();
+function riUpdateInspectedAge(row, snapshot) {
+  const cell = row.querySelector(".ri-inspected-age");
+  if (cell) riPaintInspectedAge(cell, snapshot);
 }
 
 function riLaunchIcon(kind) {
@@ -3200,8 +3191,16 @@ row.dataset.riSavedMarketCap =
   }
 
   setInterval(() => {
-  void riRefreshBoardMarket();
-}, 30000);
+    if (document.hidden || activeBoard !== "inspected" || location.hash !== "#trending") return;
+
+    for (const row of root.querySelectorAll(".ri-inspected-table tr[data-ri-market-contract]")) {
+      riUpdateInspectedAge(row, riBoardLive.get(row.dataset.riMarketContract));
+    }
+  }, 15000);
+
+  setInterval(() => {
+    void riRefreshBoardMarket();
+  }, 30000);
 
 document.addEventListener(
   "visibilitychange",
