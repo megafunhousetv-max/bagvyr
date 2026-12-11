@@ -752,6 +752,7 @@
 
   function mount(box, mint) {
     if (!box) return;
+    window.RI_DEV_SOLD?.mount(box, mint);
 
     const context = {
       mint,
