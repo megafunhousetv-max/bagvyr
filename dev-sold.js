@@ -8,14 +8,9 @@
   const address = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
   const signature = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
   const digits = /^\d{1,32}$/;
-
-  const compact = new Intl.NumberFormat("en-US", {
-    notation: "compact",
-    maximumFractionDigits: 2
-  });
+  const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
   const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
   const clock = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
-
   const style = document.createElement("style");
 
   style.textContent = `
@@ -45,34 +40,34 @@
       .ri-dev-sold .ds-head{flex-wrap:wrap}
     }
   `;
-
   document.head.append(style);
 
   const getClient = () => window.BAGVYR_ADMIN_CLIENT || window.RI_ACCOUNT_CLIENT;
 
-  async function loadPage(mint, cursor) {
+  async function loadPage(mint, cursor, signal) {
     const session = (await getClient()?.auth.getSession())?.data?.session;
     if (!session?.access_token) {
-      throw new Error("Sign in with a Premium account to load Dev Sold.");
+      throw Object.assign(new Error("Sign in with a Premium account to view Dev Sold."), { locked: true });
     }
 
     const url = new URL(API);
     url.searchParams.set("ca", mint);
     if (cursor) url.searchParams.set("cursor", cursor);
-
     const response = await fetch(url, {
       cache: "no-store",
       headers: { Authorization: "Bearer " + session.access_token },
-      signal: AbortSignal.timeout(14500)
+      signal: AbortSignal.any([signal, AbortSignal.timeout(26000)])
     });
-
-    const data = await response.json();
-
-    if (!response.ok || data.success !== true || data.contract !== mint ||
-        !Array.isArray(data.items)) {
-      throw new Error(data.error || "Dev Sold unavailable.");
+    if (response.status === 401 || response.status === 403) {
+      throw Object.assign(new Error("Dev Sold is available with Premium."), { locked: true });
     }
-
+    const data = await response.json().catch(() => null);
+    if (!response.ok || data?.success !== true || data.contract !== mint ||
+        !Array.isArray(data.items)) {
+      const code = /^[A-Z_0-9]{1,40}$/.test(data?.code || "") ? data.code : "";
+      const message = data?.error || "Dev Sold unavailable. Try again shortly.";
+      throw new Error(code ? message + " (" + code + ")" : message);
+    }
     return data;
   }
 
@@ -90,10 +85,9 @@
 
   function mount(anchor, mint) {
     if (!anchor || !address.test(mint || "")) return;
-
     const existing = mounted.get(anchor);
     if (existing?.mint === mint && existing.root.isConnected) return;
-    existing?.root.remove();
+    existing?.dispose();
 
     const root = document.createElement("section");
     root.className = "dh ri-dev-sold";
@@ -101,11 +95,11 @@
       <div class="ds-head">
         <div>
           <div class="ds-title"><h3>Dev Sold</h3><span class="ds-badge">PREMIUM</span></div>
-          <p class="ds-caption">Verified creator sells on Pump.fun and PumpSwap.</p>
+          <p class="ds-caption">Sales of this token from the creator wallet.</p>
         </div>
-        <div class="ds-actions"><button type="button" data-load>Load Dev Sold</button></div>
+        <div class="ds-actions"><button type="button" data-load hidden>Retry</button></div>
       </div>
-      <p class="ds-status" data-status role="status"></p>
+      <p class="ds-status" data-status role="status">Checking Premium access…</p>
       <div data-result hidden>
         <div class="ds-metrics">
           <div><span>Tokens sold</span><strong data-total>—</strong></div>
@@ -115,26 +109,28 @@
         </div>
         <div class="ds-scroll" data-table hidden>
           <table>
-            <thead><tr><th>Time</th><th>Tokens sold</th><th>Received</th><th>Transaction</th></tr></thead>
+            <thead><tr><th>Time</th><th>Tokens sold</th><th>Received</th><th>Evidence</th><th>Transaction</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
         <div class="ds-actions"><button type="button" data-more hidden>Load older transactions</button></div>
       </div>
     `;
-
     anchor.before(root);
-    mounted.set(anchor, { mint, root });
+    let controller = new AbortController();
+    let subscription;
+    const dispose = () => {
+      controller.abort();
+      subscription?.unsubscribe();
+      root.remove();
+    };
+    mounted.set(anchor, { mint, root, dispose });
 
     const q = key => root.querySelector("[data-" + key + "]");
     const records = new Map();
     const usedCursors = new Set();
-
-    let next = null;
-    let supply = null;
-    let checked = 0;
-    let loaded = false;
-    let busy = false;
+    let next = null, supply = null, checked = 0, busy = false;
+    let userId, walletSource;
 
     function display() {
       const rows = [...records.values()].sort((a, b) => (b.block_time ?? 0) - (a.block_time ?? 0));
@@ -142,36 +138,31 @@
       const total = rows.reduce((sum, row) => sum + BigInt(row.sold_raw), 0n);
       const denominator = supply?.decimals === places && digits.test(supply?.raw || "")
         ? BigInt(supply.raw) : 0n;
-      const share = denominator > 0n
-        ? Number((total * 10000n + denominator / 2n) / denominator) / 100
-        : null;
+      const share = denominator > 0n ? Number((total * 10000n + denominator / 2n) / denominator) / 100 : null;
 
       q("total").textContent = rows.length ? amount(String(total), places, compact) : "0";
       q("share").textContent = share === null || !Number.isFinite(share) ? "—" : share.toFixed(2) + "%";
       q("count").textContent = String(rows.length);
       q("time").textContent = rows[0]?.block_time ? clock.format(rows[0].block_time * 1000) : "—";
-      q("status").textContent = (next ? "Partial history · " : "") +
-        checked + " creator-wallet transactions checked" +
-        (rows.length ? "." : " · No verified sells found in this sample.");
-
+      const source = walletSource === "direct_mint_authority" ? " · Initial mint authority was the fee payer" : "";
+      q("status").textContent = (next ? "More history available · " : "") +
+        checked + " wallet transactions checked" + source +
+        (rows.length ? "." : " · No sells detected in the transactions checked.");
       const body = root.querySelector("tbody");
       body.replaceChildren();
 
       for (const sale of rows) {
         const tr = document.createElement("tr");
-
         cell(tr, sale.block_time ? clock.format(sale.block_time * 1000) : "—");
         cell(tr, amount(sale.sold_raw, sale.decimals, compact));
         cell(tr, sale.proceeds_complete && Array.isArray(sale.received) && sale.received.length
-          ? sale.received.map(r => amount(r.raw, r.decimals) + " " + r.unit).join(" + ")
-          : "—");
-
+          ? sale.received.map(r => amount(r.raw, r.decimals) + " " + r.unit).join(" + ") : "—");
+        cell(tr, sale.evidence === "observed_swap" ? "Likely swap" : "Verified sell");
         const link = document.createElement("a");
         link.href = "https://solscan.io/tx/" + encodeURIComponent(sale.signature);
         link.target = "_blank";
         link.rel = "noopener noreferrer";
         link.textContent = "Solscan ↗";
-
         cell(tr, "").append(link);
         body.append(tr);
       }
@@ -183,51 +174,94 @@
 
     async function read(cursor = null) {
       if (busy) return;
-
+      const { signal } = controller;
       busy = true;
+      q("load").hidden = true;
       q("load").disabled = q("more").disabled = true;
       q("status").textContent = cursor ? "Checking older transactions…" : "Checking creator sells…";
-
+      let pageCursor = cursor;
       try {
-        const data = await loadPage(mint, cursor);
-        if (!root.isConnected) return;
+        for (let page = 0; page < 3; page++) {
+          const data = await loadPage(mint, pageCursor, signal);
+          if (signal.aborted || !root.isConnected) return;
 
-        if (!cursor) {
-          records.clear();
-          usedCursors.clear();
-          checked = 0;
-          supply = data.supply;
-        } else {
-          usedCursors.add(cursor);
-        }
-
-        for (const sale of data.items) {
-          if (signature.test(sale?.signature || "") && digits.test(sale.sold_raw || "")) {
-            records.set(sale.signature, sale);
+          if (!pageCursor) {
+            records.clear();
+            usedCursors.clear();
+            checked = 0;
+            supply = data.supply;
+            walletSource = data.wallet_source;
+          } else {
+            usedCursors.add(pageCursor);
           }
+
+          for (const sale of data.items) {
+            if (signature.test(sale?.signature || "") && digits.test(sale.sold_raw || "")) {
+              records.set(sale.signature, sale);
+            }
+          }
+          next = typeof data.next_cursor === "string" && !usedCursors.has(data.next_cursor)
+            ? data.next_cursor : null;
+          checked += Number.isSafeInteger(data.checked) ? data.checked : 0;
+          display();
+
+          if (cursor || !next || records.size || page === 2) break;
+          pageCursor = next;
+          q("status").textContent = checked + " wallet transactions checked · Checking older transactions…";
         }
-
-        next = typeof data.next_cursor === "string" && !usedCursors.has(data.next_cursor)
-          ? data.next_cursor : null;
-
-        checked += Number.isSafeInteger(data.checked) ? data.checked : 0;
-        loaded = true;
-        display();
       } catch (error) {
+        if (signal.aborted || !root.isConnected) return;
+        q("load").hidden = Boolean(pageCursor) || error.locked === true;
         q("status").textContent = error.name === "TimeoutError"
           ? "The data source timed out. Try again shortly."
           : error.message;
       } finally {
-        busy = false;
-        q("load").disabled = q("more").disabled = false;
-        q("load").textContent = loaded ? "Refresh" : "Load Dev Sold";
+        if (!signal.aborted && root.isConnected) {
+          busy = false;
+          q("load").disabled = q("more").disabled = false;
+        }
       }
     }
 
     q("load").addEventListener("click", () => void read());
-    q("more").addEventListener("click", () => {
-      if (next) void read(next);
-    });
+    q("more").addEventListener("click", () => { if (next) void read(next); });
+
+    function start() {
+      if (!root.isConnected) return;
+      const auth = getClient()?.auth;
+      if (!auth) {
+        q("status").textContent = "Sign in with a Premium account to view Dev Sold.";
+        return;
+      }
+      subscription = auth.onAuthStateChange((event, session) => {
+        if (event === "TOKEN_REFRESHED") return;
+        // Run outside Supabase's auth callback before calling getSession.
+        setTimeout(() => {
+          if (!root.isConnected) {
+            subscription?.unsubscribe();
+            return;
+          }
+          const nextUser = session?.user?.id ?? null;
+          if (nextUser === userId) return;
+          userId = nextUser;
+          controller.abort();
+          controller = new AbortController();
+          busy = false;
+          next = null;
+          records.clear();
+          root.querySelector("tbody").replaceChildren();
+          q("result").hidden = q("load").hidden = true;
+          if (nextUser) void read();
+          else q("status").textContent = "Sign in with a Premium account to view Dev Sold.";
+        }, 0);
+      }).data.subscription;
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", start, { once: true });
+    } else {
+      start();
+    }
   }
 
   window.RI_DEV_SOLD = { mount };
