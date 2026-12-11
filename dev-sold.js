@@ -144,10 +144,15 @@
       q("share").textContent = share === null || !Number.isFinite(share) ? "—" : share.toFixed(2) + "%";
       q("count").textContent = String(rows.length);
       q("time").textContent = rows[0]?.block_time ? clock.format(rows[0].block_time * 1000) : "—";
-      const source = walletSource === "direct_mint_authority" ? " · Initial mint authority was the fee payer" : "";
-      q("status").textContent = (next ? "More history available · " : "") +
-        checked + " wallet transactions checked" + source +
-        (rows.length ? "." : " · No sells detected in the transactions checked.");
+      const source = walletSource === "direct_mint_authority"
+        ? " · Initial mint authority was the fee payer"
+        : "";
+      const transactionCount = checked === 1 ? "1 transaction" : checked + " transactions";
+      const summary = rows.length
+        ? "Sales found in " + transactionCount + " checked."
+        : "No sales found in the " + transactionCount + " checked.";
+      q("status").textContent = summary + (next ? " Older transactions are available." : "") + source;
+      root.querySelector(".ds-metrics").hidden = rows.length === 0;
       const body = root.querySelector("tbody");
       body.replaceChildren();
 
