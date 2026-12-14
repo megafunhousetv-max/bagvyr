@@ -1979,6 +1979,72 @@
   line-height: 1.4;
 }
 
+#riPremiumInfo .rpi-contract [hidden] {
+  display: none !important;
+}
+
+#riPremiumInfo .rpi-contract-live {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#riPremiumInfo .rpi-contract-live code {
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid rgba(103, 167, 139, .35);
+  border-radius: 9px;
+  background: rgba(3, 39, 27, .65);
+  color: #ebfff5;
+  font: 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+#riPremiumInfo .rpi-contract-copy {
+  flex-shrink: 0;
+  padding: 7px 10px;
+  border: 1px solid #29ce9d;
+  border-radius: 9px;
+  background: #0c3023;
+  color: #a4f6d5;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#riPremiumInfo .rpi-contract-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#riPremiumInfo .rpi-telegram-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #a4f6d5;
+  text-decoration: none;
+}
+
+#riPremiumInfo .rpi-contract-copy:hover,
+#riPremiumInfo .rpi-telegram-link:hover {
+  background: #164837;
+  color: #effff8;
+}
+
+#riPremiumInfo .rpi-contract-copy:focus-visible,
+#riPremiumInfo .rpi-telegram-link:focus-visible {
+  outline: 2px solid #63f9c3;
+  outline-offset: 3px;
+}
+
 #riPremiumInfo .rpi-note {
   margin: 11px 0 0;
   color: var(--rpi-muted);
@@ -5379,10 +5445,16 @@
         Advanced tools for RugInspect holders.
       </p>
 
-      <div class="rpi-contract">
-        <span>Token contract</span>
-        <strong>Coming soon</strong>
-      </div>
+<div class="rpi-contract" data-rpi-contract>
+  <span>Token contract</span>
+  <strong data-rpi-coming-soon>Coming soon</strong>
+
+  <div class="rpi-contract-live" data-rpi-contract-live hidden>
+    <code></code>
+    <button class="rpi-contract-copy" type="button" data-copy-label>Copy CA</button>
+    <span class="rpi-contract-status" role="status"></span>
+  </div>
+</div>
 
       <p class="rpi-note">
         Holding requirements will be announced.
@@ -5629,7 +5701,12 @@
         </p>
       </div>
 
-      <span class="rpi-soon">Coming soon</span>
+<a class="rpi-soon rpi-telegram-link"
+   href="https://t.me/RugInspectPremium_bot"
+   target="_blank"
+   rel="noopener noreferrer">
+  Open in Telegram <span aria-hidden="true">↗</span>
+</a>
     </article>
   </section>
 
@@ -6256,6 +6333,6 @@ document.addEventListener("click", event => {
 });
 </script>
 
-<script src="launch-promo.js?v=2"></script>
+<script src="launch-promo.js?v=3"></script>
 </body>
 </html>

@@ -28,50 +28,78 @@
 
   const homePromo = home.querySelector("[data-launch-promo]");
   const homeCA = home.querySelector("[data-launch-ca]");
-  const address = homeCA.querySelector("code");
-  const copy = homeCA.querySelector("button");
-  const copyStatus = homeCA.querySelector("[role='status']");
-  const copyLabel = copy.querySelector("[data-copy-label]");
+
+  const premiumContract = document.querySelector("#riPremiumInfo [data-rpi-contract]");
+  const premiumSoon = premiumContract?.querySelector("[data-rpi-coming-soon]");
+  const premiumLive = premiumContract?.querySelector("[data-rpi-contract-live]");
 
   let fullCA = "";
   let stateKey = "";
   let loading = false;
-  let copyTimer;
 
-  copy.addEventListener("click", async () => {
-    const value = fullCA;
-    if (!value) return;
+  function bindCopy(container, shorten = false) {
+    if (!container) return null;
 
-    clearTimeout(copyTimer);
-    copyStatus.textContent = "";
+    const address = container.querySelector("code");
+    const button = container.querySelector("button");
+    const status = container.querySelector("[role='status']");
+    const label = button?.matches("[data-copy-label]")
+      ? button
+      : button?.querySelector("[data-copy-label]");
 
-    try {
-      await navigator.clipboard.writeText(value);
-      if (fullCA !== value) return;
+    if (!address || !button || !status || !label) return null;
 
-      copyLabel.textContent = "Copied";
-      copyStatus.textContent = "Contract address copied.";
-      copyTimer = setTimeout(() => {
-        copyLabel.textContent = "Copy CA";
-      }, 1800);
-    } catch {
-      if (fullCA !== value) return;
+    let copyTimer;
 
-      address.textContent = value;
-      address.classList.add("is-expanded");
+    button.addEventListener("click", async () => {
+      const value = fullCA;
+      if (!value) return;
 
-      const selection = window.getSelection();
+      clearTimeout(copyTimer);
+      status.textContent = "";
 
-      if (selection) {
-        const range = document.createRange();
-        range.selectNodeContents(address);
-        selection.removeAllRanges();
-        selection.addRange(range);
+      try {
+        await navigator.clipboard.writeText(value);
+        if (fullCA !== value) return;
+
+        label.textContent = "Copied";
+        status.textContent = "Contract address copied.";
+        copyTimer = setTimeout(() => {
+          label.textContent = "Copy CA";
+        }, 1800);
+      } catch {
+        if (fullCA !== value) return;
+
+        address.textContent = value;
+        address.classList.add("is-expanded");
+
+        const selection = window.getSelection();
+
+        if (selection) {
+          const range = document.createRange();
+          range.selectNodeContents(address);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+
+        status.textContent = "Copy the selected address.";
       }
+    });
 
-      copyStatus.textContent = "Copy the selected address.";
-    }
-  });
+    return function renderAddress(value) {
+      clearTimeout(copyTimer);
+      address.textContent = shorten && value
+        ? value.slice(0, 6) + "…" + value.slice(-6)
+        : value;
+      address.title = value;
+      address.classList.remove("is-expanded");
+      label.textContent = "Copy CA";
+      status.textContent = "";
+    };
+  }
+
+  const renderHomeAddress = bindCopy(homeCA, true);
+  const renderPremiumAddress = bindCopy(premiumLive);
 
   function render(mode, ca) {
     const nextKey = mode + ":" + ca;
@@ -89,15 +117,13 @@
     trending.hidden = !showPromo;
 
     fullCA = showCA ? ca : "";
-    address.textContent = fullCA
-      ? fullCA.slice(0, 6) + "…" + fullCA.slice(-6)
-      : "";
-    address.title = fullCA;
-    address.classList.remove("is-expanded");
+    renderHomeAddress?.(fullCA);
 
-    copyLabel.textContent = "Copy CA";
-    copyStatus.textContent = "";
-    clearTimeout(copyTimer);
+    if (premiumSoon && premiumLive && renderPremiumAddress) {
+      premiumSoon.hidden = showCA;
+      premiumLive.hidden = !showCA;
+      renderPremiumAddress(fullCA);
+    }
   }
 
   async function refresh() {
