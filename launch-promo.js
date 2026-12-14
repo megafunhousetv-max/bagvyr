@@ -31,26 +31,35 @@
   const address = homeCA.querySelector("code");
   const copy = homeCA.querySelector("button");
   const copyStatus = homeCA.querySelector("[role='status']");
+  const copyLabel = copy.querySelector("[data-copy-label]");
 
+  let fullCA = "";
   let stateKey = "";
   let loading = false;
   let copyTimer;
 
   copy.addEventListener("click", async () => {
-    const value = address.textContent;
+    const value = fullCA;
+    if (!value) return;
+
     clearTimeout(copyTimer);
     copyStatus.textContent = "";
 
     try {
       await navigator.clipboard.writeText(value);
-      if (address.textContent !== value) return;
+      if (fullCA !== value) return;
 
-      copy.textContent = "Copied";
+      copyLabel.textContent = "Copied";
       copyStatus.textContent = "Contract address copied.";
       copyTimer = setTimeout(() => {
-        copy.textContent = "Copy CA";
+        copyLabel.textContent = "Copy CA";
       }, 1800);
     } catch {
+      if (fullCA !== value) return;
+
+      address.textContent = value;
+      address.classList.add("is-expanded");
+
       const selection = window.getSelection();
 
       if (selection) {
@@ -79,8 +88,14 @@
     analysis.hidden = !showPromo;
     trending.hidden = !showPromo;
 
-    address.textContent = showCA ? ca : "";
-    copy.textContent = "Copy CA";
+    fullCA = showCA ? ca : "";
+    address.textContent = fullCA
+      ? fullCA.slice(0, 6) + "…" + fullCA.slice(-6)
+      : "";
+    address.title = fullCA;
+    address.classList.remove("is-expanded");
+
+    copyLabel.textContent = "Copy CA";
     copyStatus.textContent = "";
     clearTimeout(copyTimer);
   }

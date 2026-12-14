@@ -2325,7 +2325,7 @@
 }
 </style>
 
-<link rel="stylesheet" href="launch-promo.css?v=3">
+<link rel="stylesheet" href="launch-promo.css?v=4">
 </head>
 
 
@@ -2555,21 +2555,57 @@
     </a>
   </aside>
 
-  <aside class="ri-launch-card" data-launch-ca aria-label="Official RugInspect contract" hidden>
-    <div>
-      <span class="ri-launch-label">RugInspect Token</span>
-      <h2 class="ri-launch-title">Hold our token. Unlock <strong>Premium.</strong></h2>
-      <p>Official Solana contract address</p>
+<aside class="ri-launch-card" data-launch-ca aria-label="Official RugInspect contract" hidden>
+  <div class="ri-ca-crown" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 6l4.5 4L12 4l4.5 6L21 6l-2 14H5L3 6z"/>
+    </svg>
+  </div>
+
+  <div class="ri-ca-copy">
+    <span class="ri-launch-label">Premium for holders</span>
+
+    <h2 class="ri-launch-title">
+      Hold our token. Unlock unlimited <strong>Premium.</strong>
+    </h2>
+
+    <p>Our token launches soon. Hold it to access unlimited Premium features.</p>
+
+    <p class="ri-ca-free">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <circle cx="10" cy="10" r="9" fill="#68e9bd"/>
+        <path d="M6 10l2.5 2.5L14 7" stroke="#09281f"
+              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Basic analysis &amp; our Telegram bot stay free.</span>
+    </p>
+  </div>
+
+  <div class="ri-ca-side">
+    <span class="ri-ca-badge">RugInspect Token</span>
+
+    <div class="ri-ca-panel">
+      <span class="ri-launch-label">Solana CA</span>
 
       <div class="ri-launch-ca-line">
         <code></code>
-        <button class="ri-launch-button" type="button">Copy CA</button>
-        <span class="ri-launch-status" role="status"></span>
+
+        <button class="ri-ca-copy-button" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <rect x="7" y="7" width="13" height="14" rx="2"/>
+            <path d="M16 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/>
+          </svg>
+          <span data-copy-label>Copy CA</span>
+        </button>
       </div>
 
-      <p>Basic analysis &amp; our Telegram bot stay free.</p>
+      <span class="ri-launch-status" role="status"></span>
     </div>
-  </aside>
+  </div>
+</aside>
 </div>
 
           <div
@@ -6220,6 +6256,6 @@ document.addEventListener("click", event => {
 });
 </script>
 
-<script src="launch-promo.js?v=1"></script>
+<script src="launch-promo.js?v=2"></script>
 </body>
 </html>

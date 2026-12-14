@@ -118,28 +118,169 @@
   outline-offset: 3px;
 }
 
+/* Karta CA na úvodnej stránke */
+#home .ri-launch-card[data-launch-ca] {
+  grid-template-columns: 56px minmax(0, 1fr) minmax(175px, 27%);
+  gap: 16px;
+  padding: 20px;
+  border-color: #32634f;
+  background: linear-gradient(115deg, #0a2319, #071b14);
+}
+
+#home .ri-launch-card[data-launch-ca]::before {
+  content: none;
+}
+
+#home .ri-launch-card[data-launch-ca] .ri-launch-title {
+  margin: 0;
+  padding: 0;
+  font-size: clamp(17px, 1.5vw, 22px);
+  line-height: 1.2;
+}
+
+#home .ri-launch-card[data-launch-ca] .ri-launch-title strong {
+  color: #4be7ae;
+}
+
+.ri-ca-crown {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid #205641;
+  border-radius: 14px;
+  color: #4be7ae;
+  background: #0c3023;
+}
+
+.ri-ca-crown svg {
+  width: 26px;
+  height: 26px;
+}
+
+.ri-ca-copy {
+  min-width: 0;
+  padding-left: 15px;
+  border-left: 1px solid #214535;
+}
+
+.ri-launch-card .ri-ca-free {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.ri-ca-free svg {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+}
+
+.ri-ca-side {
+  display: grid;
+  justify-items: end;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ri-ca-badge {
+  padding: 4px 10px;
+  border: 1px solid #27624a;
+  border-radius: 999px;
+  background: #0a2b1f;
+  color: #75efbe;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.ri-ca-panel {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #265640;
+  border-radius: 11px;
+  background: #0b2a1e;
+}
+
+.ri-ca-panel .ri-launch-label {
+  margin-bottom: 4px;
+  color: #8decc7;
+  font-size: 9px;
+  letter-spacing: .12em;
+}
+
 .ri-launch-ca-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  width: min(100%, 550px);
-  margin-top: 10px;
+  gap: 7px;
 }
 
 .ri-launch-ca-line code {
-  user-select: all;
-  padding: 9px 10px;
-  border: 1px solid #365c4b;
-  border-radius: 8px;
-  background: #071811;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
   color: #e0f6ea;
-  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ri-launch-ca-line code.is-expanded {
+  grid-column: 1 / -1;
+  user-select: all;
   overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ri-ca-copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #72efbc;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ri-ca-copy-button svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.ri-ca-copy-button:hover {
+  background: #123d2c;
+}
+
+.ri-ca-copy-button:focus-visible {
+  outline: 2px solid #71f4ba;
+  outline-offset: 2px;
+}
+
+.ri-launch-status:empty {
+  display: none;
 }
 
 .ri-launch-status:not(:empty) {
-  grid-column: 1 / -1;
+  display: block;
+  margin-top: 4px;
+  color: #b6cfc3;
+  font-size: 11px;
 }
 
 #riLaunchAdmin {
@@ -229,5 +370,37 @@
 
   [data-ri-launch="analysis"] .ri-launch-title {
     font-size: 20px;
+  }
+}
+
+@media (max-width: 700px) {
+  #home .ri-launch-card[data-launch-ca] {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .ri-ca-crown {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .ri-ca-crown svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .ri-ca-copy {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .ri-ca-side {
+    grid-column: 2;
+    justify-items: start;
+    gap: 6px;
   }
 }
