@@ -37,10 +37,7 @@
   border: 1px solid #37775c;
   border-radius: 16px;
   color: #eefbf5;
-  background:
-    linear-gradient(90deg, #0d271c 0%, #0d271c 42%, transparent 85%),
-    url("promo-obrazok.png") right 126px center / 260px auto no-repeat,
-    #0b241a;
+  background: linear-gradient(110deg, #0d271c, #0b241a);
   box-shadow: inset 0 1px 0 #75ffc21a, 0 10px 24px #0003;
 }
 
@@ -56,7 +53,6 @@
 [data-ri-launch="home"] .ri-launch-card {
   min-height: 144px;
   padding: 21px 25px 21px 29px;
-  background-size: auto, 330px auto, auto;
 }
 
 .ri-launch-card .ri-launch-label {
@@ -216,16 +212,11 @@
   .ri-launch-card {
     display: block;
     padding: 12px 14px 13px 15px;
-    background:
-      linear-gradient(90deg, #0d271c 0%, #0d271c 35%, transparent 93%),
-      url("promo-obrazok.png") right -15px center / 180px auto no-repeat,
-      #0b241a;
   }
 
   [data-ri-launch="home"] .ri-launch-card {
     min-height: 0;
     padding: 14px 15px 15px;
-    background-size: auto, 180px auto, auto;
   }
 
   .ri-launch-card > .ri-launch-button {
