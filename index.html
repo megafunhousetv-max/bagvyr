@@ -2325,6 +2325,7 @@
 }
 </style>
 
+<link rel="stylesheet" href="launch-promo.css?v=2">
 </head>
 
 
@@ -2538,48 +2539,38 @@
 
           </form>
 
-          <!-- Premium announcement -->
-          <aside
-            class="ri-holder-banner"
-            aria-labelledby="riHolderBannerTitle"
-          >
-            <div class="ri-holder-banner-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M3 6l4.5 4L12 4l4.5 6L21 6l-2 14H5L3 6z"/>
-              </svg>
-            </div>
+<div data-ri-launch="home" hidden>
+  <aside class="ri-launch-card" data-launch-promo aria-label="RugInspect token launch">
+    <div>
+      <span class="ri-launch-label">RugInspect Token</span>
+      <h2 class="ri-launch-title">Our token launches <strong>this week.</strong></h2>
+      <p>Hold our token to unlock Premium. Basic analysis &amp; our Telegram bot stay free.</p>
+    </div>
 
-            <div class="ri-holder-banner-copy">
-              <div class="ri-holder-banner-label">
-                PREMIUM FOR HOLDERS
-              </div>
+    <a class="ri-launch-button"
+       href="https://x.com/RugInspectWeb"
+       target="_blank"
+       rel="noopener noreferrer">
+      Launch updates on X <span aria-hidden="true">↗</span>
+    </a>
+  </aside>
 
-              <h3 id="riHolderBannerTitle">
-                Hold our token. Unlock unlimited
-                <span>Premium.</span>
-              </h3>
+  <aside class="ri-launch-card" data-launch-ca aria-label="Official RugInspect contract" hidden>
+    <div>
+      <span class="ri-launch-label">RugInspect Token</span>
+      <h2 class="ri-launch-title">Hold our token. Unlock <strong>Premium.</strong></h2>
+      <p>Official Solana contract address</p>
 
-              <p class="ri-holder-banner-description">
-                Our token launches soon. Hold it to access
-                unlimited Premium features.
-              </p>
+      <div class="ri-launch-ca-line">
+        <code></code>
+        <button class="ri-launch-button" type="button">Copy CA</button>
+        <span class="ri-launch-status" role="status"></span>
+      </div>
 
-              <p class="ri-holder-banner-free">
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <circle cx="10" cy="10" r="9"/>
-                  <path d="M6 10l2.5 2.5L14 7"/>
-                </svg>
-
-                <span>
-                  Basic analysis &amp; our Telegram bot stay free.
-                </span>
-              </p>
-            </div>
-
-            <span class="ri-holder-banner-launch">
-              TOKEN LAUNCH SOON
-            </span>
-          </aside>
+      <p>Basic analysis &amp; our Telegram bot stay free.</p>
+    </div>
+  </aside>
+</div>
 
           <div
             id="riHomeStatus"
@@ -3130,14 +3121,31 @@
             </div>
 
 
-            <!-- TOKEN CONTEXT -->
+<div data-ri-launch="analysis" hidden>
+  <aside class="ri-launch-card" aria-label="RugInspect token launch">
+    <div>
+      <span class="ri-launch-label">RugInspect Token</span>
+      <h2 class="ri-launch-title">Our token launches <strong>this week.</strong></h2>
+      <p>Follow the official RugInspect launch on X.</p>
+    </div>
 
-            <section
-              id="riTokenContext"
-              class="ri-context"
-              aria-label="Token Context"
-              hidden
-            ></section>
+    <a class="ri-launch-button"
+       href="https://x.com/RugInspectWeb"
+       target="_blank"
+       rel="noopener noreferrer">
+      Launch updates on X <span aria-hidden="true">↗</span>
+    </a>
+  </aside>
+</div>
+
+<!-- TOKEN CONTEXT -->
+
+<section
+  id="riTokenContext"
+  class="ri-context"
+  aria-label="Token Context"
+  hidden
+></section>
 
 
             <!-- MARKET OVERVIEW -->
@@ -5083,10 +5091,27 @@
   class="content-page-section app-page"
 >
   <div class="page-container">
+    <div data-ri-launch="trending" hidden>
+      <aside class="ri-launch-card" aria-label="RugInspect token launch">
+        <div>
+          <span class="ri-launch-label">RugInspect Token</span>
+          <h2 class="ri-launch-title">Our token launches <strong>this week.</strong></h2>
+          <p>Follow RugInspect for the official launch announcement.</p>
+        </div>
+
+        <a class="ri-launch-button"
+           href="https://x.com/RugInspectWeb"
+           target="_blank"
+           rel="noopener noreferrer">
+          Launch updates on X <span aria-hidden="true">↗</span>
+        </a>
+      </aside>
+    </div>
+
     <div class="page-section-heading">
       <span class="eyebrow">SOLANA</span>
       <h2>Discover Solana tokens</h2>
-<p>Explore trending Solana tokens and inspect their details.</p>
+      <p>Explore trending Solana tokens and inspect their details.</p>
     </div>
 
     <div id="trendingRoot"></div>
@@ -6195,5 +6220,6 @@ document.addEventListener("click", event => {
 });
 </script>
 
+<script src="launch-promo.js?v=1"></script>
 </body>
 </html>

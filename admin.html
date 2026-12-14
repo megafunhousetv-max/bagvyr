@@ -3486,6 +3486,7 @@ main:has(#dashboard:not([hidden])) > header {
   }
 </style>
 
+<link rel="stylesheet" href="launch-promo.css?v=2">
 </head>
 
 <body>
@@ -4364,10 +4365,12 @@ aria-controls="premiumSection"
       Basic checks refresh every 60 seconds while this tab is visible.
     </p>
 
-    <button id="riConnectXBot" class="button" type="button">
-      Connect @RugInspect_bot
-    </button>
-    <p id="riXConnectionStatus" role="status"></p>
+<div id="riLaunchMonitoringSlot"></div>
+
+<button id="riConnectXBot" class="button" type="button">
+  Connect @RugInspect_bot
+</button>
+<p id="riXConnectionStatus" role="status"></p>
 
     <div class="ri-monitor-scan">
       <label for="riMonitorContract">
@@ -7428,5 +7431,42 @@ const fields = {
     }
   })();
 </script>
+<section id="riLaunchAdmin" aria-labelledby="riLaunchTitle">
+  <h2 id="riLaunchTitle">RugInspect Token</h2>
+  <p>Promo appears on Home, Analysis and Trending. The CA appears only on Home.</p>
+
+  <form>
+    <fieldset disabled>
+      <div class="ri-launch-actions" role="group" aria-label="Launch display">
+        <button type="button" data-action="promo" aria-pressed="false">Promo</button>
+        <button type="button" data-action="ca" aria-pressed="false">CA</button>
+      </div>
+
+      <label for="riLaunchTokenCa">Solana contract address</label>
+
+      <div class="ri-launch-actions">
+        <input
+          id="riLaunchTokenCa"
+          type="text"
+          maxlength="44"
+          placeholder="Enter the RugInspect token CA"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        >
+        <button type="submit">Save CA</button>
+      </div>
+    </fieldset>
+
+    <div class="ri-launch-actions">
+      <button type="button" data-action="reload">Reload settings</button>
+      <button type="button" data-action="delete" disabled>Delete promo</button>
+    </div>
+
+    <p class="ri-launch-admin-status" role="status"></p>
+  </form>
+</section>
+
+<script src="launch-promo-admin.js?v=1"></script>
 </body>
 </html>
