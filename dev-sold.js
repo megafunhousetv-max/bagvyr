@@ -4,6 +4,9 @@
   if (window.RI_DEV_SOLD) return;
 
   const API = "https://bagvyr-api.megafunhousetv.workers.dev/api/dev-sold";
+  const MAX_TRANSACTIONS = 1000;
+  const COMPLETE_HISTORY_THRESHOLD = 500;
+  const PAGE_SIZE = 100;
   const mounted = new WeakMap();
   const address = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
   const signature = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
@@ -44,7 +47,7 @@
 
   const getClient = () => window.BAGVYR_ADMIN_CLIENT || window.RI_ACCOUNT_CLIENT;
 
-  async function loadPage(mint, cursor, signal) {
+  async function loadPage(mint, cursor, limit, signal) {
     const session = (await getClient()?.auth.getSession())?.data?.session;
     if (!session?.access_token) {
       throw Object.assign(new Error("Sign in with a Premium account to view Dev Sold."), { locked: true });
@@ -52,6 +55,7 @@
 
     const url = new URL(API);
     url.searchParams.set("ca", mint);
+    url.searchParams.set("limit", String(limit));
     if (cursor) url.searchParams.set("cursor", cursor);
     const response = await fetch(url, {
       cache: "no-store",
@@ -69,6 +73,12 @@
       const permanent = [400, 404, 405].includes(response.status) ||
         /^(?:ALCHEMY_NOT_CONFIGURED|ALCHEMY_HTTP_40[13]|ALCHEMY_REDIRECT_\d+|INVALID_CURSOR)$/.test(code);
       throw Object.assign(new Error(code ? message + " (" + code + ")" : message), { permanent });
+    }
+    if (data.history_scope !== "wallet_all_transactions" ||
+        !Number.isSafeInteger(data.checked) || data.checked < 0 ||
+        data.checked > limit || data.items.length > data.checked ||
+        (data.checked === 0 && data.next_cursor != null)) {
+      throw Object.assign(new Error("The scan could not verify its transaction coverage."), { permanent: true });
     }
     return data;
   }
@@ -150,11 +160,17 @@
       const progress = decimal.format(checked) + " wallet " + (checked === 1 ? "transaction" : "transactions") + " checked";
       const result = rows.length
         ? decimal.format(rows.length) + (rows.length === 1 ? " sell transaction found" : " sell transactions found")
-        : "No sales found";
+        : !next && checked > 0 && checked <= COMPLETE_HISTORY_THRESHOLD
+          ? "Creator did not sell this token"
+          : "No sales found in the transactions checked";
       const source = walletSource === "direct_mint_authority" ? " · Initial mint authority was the fee payer" : "";
-      q("status").textContent = next
-        ? "Scanning full history… " + progress + " · " + (rows.length ? result + " so far" : "No sales found yet")
-        : "History scan complete · " + progress + " · " + result + source;
+      if (next && checked < MAX_TRANSACTIONS) {
+        q("status").textContent = "Scanning wallet history… " + progress + " · " +
+          (rows.length ? result + " so far" : "No sales found yet");
+      } else {
+        const coverage = next ? "Scan limit reached" : "History scan complete";
+        q("status").textContent = coverage + " · " + progress + " · " + result + source;
+      }
       root.querySelector(".ds-metrics").hidden = !rows.length;
 
       if (updateRows) {
@@ -201,7 +217,8 @@
           for (let attempt = 0; ; attempt++) {
             if (signal.aborted || !root.isConnected) return;
             try {
-              data = await loadPage(mint, pageCursor, signal);
+              const limit = Math.min(PAGE_SIZE, MAX_TRANSACTIONS - checked);
+              data = await loadPage(mint, pageCursor, limit, signal);
               break;
             } catch (error) {
               if (signal.aborted || !root.isConnected) return;
@@ -237,10 +254,10 @@
               updateRows = true;
             }
           }
-          checked += Number.isSafeInteger(data.checked) ? data.checked : 0;
+          checked += data.checked;
           next = pageCursor = olderCursor;
           display(updateRows);
-        } while (pageCursor);
+        } while (pageCursor && checked < MAX_TRANSACTIONS);
       } catch (error) {
         if (signal.aborted || !root.isConnected) return;
         if (error.locked) {
