@@ -265,7 +265,7 @@
     );
   }
 
-  async function request(path, body) {
+  async function request(path, body, signal) {
     const session = (
       await client()?.auth.getSession()
     )?.data?.session;
@@ -292,18 +292,34 @@
             body: JSON.stringify(body)
           }),
 
-      signal: AbortSignal.timeout(115000)
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(115000)])
+        : AbortSignal.timeout(115000)
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(
-        data.error || "Request failed."
-      );
+      throw Object.assign(new Error(data.error || "Request failed."), {
+        status: response.status
+      });
     }
 
     return data;
+  }
+
+  async function scanRequest(path, body, signal) {
+    for (let attempt = 0; ; attempt++) {
+      if (signal.aborted) throw signal.reason;
+      try {
+        return await request(path, body, signal);
+      } catch (error) {
+        const retryable = [409, 429, 500, 502, 503, 504].includes(error.status) ||
+          error.name === "TimeoutError" || error instanceof TypeError;
+        if (!retryable || signal.aborted || attempt === 2) throw error;
+        await new Promise(resolve => setTimeout(resolve, 750 * (attempt + 1)));
+      }
+    }
   }
 
   function draw(box, context) {
@@ -351,8 +367,9 @@
           type="button"
           class="dh-primary"
           data-start
+          ${context.autoChecking || (context.autoEligible && !context.error) ? "hidden" : ""}
           ${
-            context.busy || !valid(context.mint)
+            context.busy || context.autoChecking || !valid(context.mint)
               ? "disabled"
               : ""
           }
@@ -360,7 +377,9 @@
           ${
             context.busy
               ? "Scanning…"
-              : context.id && !done
+              : context.autoChecking
+                ? "Checking access…"
+                : context.id && !done
                 ? "Resume scan →"
                 : done
                   ? "Run a new scan →"
@@ -542,7 +561,7 @@
           : `
             <p>
               Explore previous launches and their current
-              market caps. The scan starts only when you click.
+              market caps.
             </p>
 
             ${
@@ -575,8 +594,10 @@
             (
               context.busy
                 ? "Checking available history. You can leave and resume this scan."
-                : context.note ||
-                  "Scan access and daily limits are set by RugInspect. Admin has unlimited scans."
+                : context.autoChecking
+                  ? "Checking Premium access…"
+                  : context.note ||
+                    "Scan access and daily limits are set by RugInspect. Admin has unlimited scans."
             )
           )
         }
@@ -601,15 +622,17 @@
   }
 
   async function run(box, context) {
-    if (context.busy) return;
+    if (context.busy || context.autoChecking || !valid(context.mint)) return;
 
     context.busy = true;
     context.error = "";
 
     draw(box, context);
 
+    const controller = context.controller;
     const active = () =>
       contexts.get(box) === context &&
+      !controller.signal.aborted &&
       box.isConnected;
 
     try {
@@ -620,6 +643,7 @@
         const session = (
           await client()?.auth.getSession()
         )?.data?.session;
+        if (!active()) return;
 
         context.key =
           "ri-dh:v3:" +
@@ -657,12 +681,13 @@
           })
         );
 
-        const data = await request(
+        const data = await scanRequest(
           "/start",
           {
             id: context.id,
             mint: context.mint
-          }
+          },
+          controller.signal
         );
 
         if (!active()) return;
@@ -675,35 +700,20 @@
             : `${data.used} / ${data.limit} scans used today`;
       }
 
-      /*
-       * Continue at most 250 small pages per click.
-       * Resume uses the same scan and credit.
-       */
-      for (
-        let index = 0;
-        index < 250 &&
-        context.data?.phase !== "done" &&
-        active();
-        index++
-      ) {
+      while (context.data?.phase !== "done" && active()) {
         draw(box, context);
 
-        const data = await request(
+        const data = await scanRequest(
           "/next",
           {
             id: context.id
-          }
+          },
+          controller.signal
         );
 
         if (!active()) return;
 
         context.data = data;
-
-        if (data.phase !== "done") {
-          await new Promise(resolve => {
-            setTimeout(resolve, 800);
-          });
-        }
       }
 
       if (
@@ -713,11 +723,9 @@
         sessionStorage.removeItem(
           context.key
         );
-      } else if (active()) {
-        context.note =
-          "History is large. Click Resume scan to continue without using another scan.";
       }
     } catch (error) {
+      if (!active()) return;
       context.error =
         error.name === "TimeoutError"
           ? "Request timed out. Resume the same scan shortly."
@@ -742,28 +750,125 @@
         context.data = null;
       }
     } finally {
-      context.busy = false;
-
       if (active()) {
+        context.busy = false;
         draw(box, context);
       }
     }
+  }
+
+  async function autoStart(box, context, session) {
+    if (!session?.access_token || !valid(context.mint) || context.busy ||
+        context.autoChecking || context.data?.phase === "done") return;
+    const controller = context.controller;
+    const active = () => contexts.get(box) === context && box.isConnected && !controller.signal.aborted;
+    context.autoChecking = true;
+    draw(box, context);
+
+    let allowScan = false;
+    try {
+      const response = await fetch(new URL("/api/premium/status", API), {
+        cache: "no-store",
+        headers: { Authorization: "Bearer " + session.access_token },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
+      });
+      if (response.ok) {
+        const status = await response.json();
+        allowScan = status.admin === true || (
+          status.premium === true &&
+          (status.premium_active === true || status.manual_premium === true)
+        );
+      }
+    } catch {
+      // The manual control remains available if access could not be checked.
+    }
+
+    if (!active()) return;
+    context.autoChecking = false;
+    context.autoEligible = allowScan;
+    if (allowScan) void run(box, context);
+    else draw(box, context);
   }
 
   function mount(box, mint) {
     if (!box) return;
     window.RI_DEV_SOLD?.mount(box, mint);
 
+    const previous = contexts.get(box);
+    if (previous?.mint === mint) return;
+    previous?.controller.abort();
+    previous?.subscription?.unsubscribe();
+
     const context = {
       mint,
       busy: false,
       id: null,
       data: null,
-      error: ""
+      error: "",
+      controller: new AbortController()
     };
 
     contexts.set(box, context);
     draw(box, context);
+
+    const watchAccount = () => {
+      if (contexts.get(box) !== context || !box.isConnected) return;
+      const auth = client()?.auth;
+      if (!auth) {
+        if (document.readyState !== "complete") {
+          window.addEventListener("load", watchAccount, { once: true });
+        }
+        return;
+      }
+
+      const updateSession = session => {
+        setTimeout(() => {
+          if (contexts.get(box) !== context || !box.isConnected) {
+            context.subscription?.unsubscribe();
+            return;
+          }
+          const userId = session?.user?.id ?? null;
+          if (context.userId === userId) return;
+          if (context.userId !== undefined || context.busy || context.id) {
+            context.controller.abort();
+            Object.assign(context, {
+              controller: new AbortController(),
+              busy: false,
+              autoChecking: false,
+              autoEligible: false,
+              id: null,
+              key: null,
+              data: null,
+              error: "",
+              note: ""
+            });
+            draw(box, context);
+          }
+          context.userId = userId;
+          void autoStart(box, context, session);
+        }, 0);
+      };
+
+      let receivedAuthEvent = false;
+      context.subscription = auth.onAuthStateChange((_event, session) => {
+        receivedAuthEvent = true;
+        updateSession(session);
+      }).data.subscription;
+
+      void auth.getSession().then(result => {
+        if (!receivedAuthEvent && !result?.error) {
+          updateSession(result?.data?.session);
+        }
+      }).catch(() => {
+        // The auth subscription can still provide the session.
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", watchAccount, { once: true });
+    } else {
+      watchAccount();
+    }
   }
 
   window.RI_DEV_HISTORY = {
