@@ -933,16 +933,26 @@ async function pickWallet() {
           }
         );
 
-        const [{ signature }] =
-          await candidate.features[
-            "solana:signMessage"
-          ].signMessage({
-            account,
+        const message = new TextEncoder().encode(challenge.message);
 
-            message: new TextEncoder().encode(
-              challenge.message
-            )
+        const [{ signature, signedMessage }] =
+          await candidate.features["solana:signMessage"].signMessage({
+            account,
+            message
           });
+
+        if (
+          signedMessage &&
+          (
+            signedMessage.length !== message.length ||
+            signedMessage.some((byte, index) => byte !== message[index])
+          )
+        ) {
+          throw new Error(
+            candidate.name + " signed different verification data. " +
+            "Select your Solana account and try again."
+          );
+        }
 
         if (epoch !== state.epoch) {
           throw new Error(
