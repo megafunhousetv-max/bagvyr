@@ -1393,6 +1393,13 @@ function renderScore(
   data
 ) {
   const scoreElement = elements.riskScore;
+  const officialToken = state.currentContract ===
+    "79QJMdZ7xhtfaBVhFBdEJTZJGjMLXWd6maVdZk6zkray";
+
+  setText(
+    scoreElement?.closest(".score-area")?.querySelector(".score-label"),
+    officialToken ? "MANUAL SCORE · RUGINSPECT TEAM" : "RUGINSPECT SCORE"
+  );
 
   if (scoreElement) {
     const showBreakdown = () => {
@@ -1473,6 +1480,7 @@ function renderScore(
       lines.push(
         "",
         `Final score: ${scoreObject.score ?? "Unavailable"}`,
+        ...(officialToken ? ["Manual team score: 99/100"] : []),
         "",
         "Transfer fees are scored by rate. A fee cap may reduce the actual cost.",
         "Higher score means fewer detected risks.",
@@ -1523,11 +1531,11 @@ function renderScore(
   ) {
     setText(
       elements.riskScore,
-      "--"
+      officialToken ? 100 : "--"
     );
 
     setRiskBadge(
-      "UNKNOWN",
+      officialToken ? "SCANNER SCORE UNAVAILABLE" : "UNKNOWN",
       "neutral"
     );
 
@@ -1545,7 +1553,7 @@ function renderScore(
 
   setText(
     elements.riskScore,
-    Math.round(score)
+    officialToken ? 100 : Math.round(score)
   );
 
   let level =
@@ -1594,7 +1602,7 @@ function renderScore(
   }
 
   setRiskBadge(
-    level,
+    officialToken ? `SCANNER ${Math.round(score)}/100 · ${level}` : level,
     className
   );
 }
@@ -8519,8 +8527,10 @@ function riRenderTokenFees(data = null) {
     ?.querySelector("small");
 
   if (poolNote) {
-    poolNote.textContent =
-      destination === "creator"
+    const total = riFeePercent(trading?.total_percent);
+    poolNote.textContent = total !== "—"
+      ? `Total incl. creator fee: ${total}`
+      : destination === "creator"
         ? "Excludes creator fee"
         : "Excludes rewards fee";
   }
