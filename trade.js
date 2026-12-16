@@ -244,12 +244,15 @@ holdingsPage: 0
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(
+      const error = new Error(
         data.error ||
         "Trading request failed (HTTP " +
           response.status +
           ")."
       );
+
+      error.status = response.status;
+      throw error;
     }
 
     return data;
@@ -1899,7 +1902,19 @@ holdingsRoot.append(
     renderAccount();
 
     try {
-      const data = await api("/holdings?fresh=1");
+      let data;
+
+      try {
+        data = await api("/holdings?fresh=1");
+      } catch (error) {
+        if (error.status !== 429 || !isCurrent()) throw error;
+
+        await new Promise(resolve => setTimeout(resolve, 5500));
+        if (!isCurrent()) return;
+
+        data = await api("/holdings");
+      }
+
       if (!isCurrent()) return;
 
       state.holdings = data;
