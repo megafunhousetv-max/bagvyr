@@ -20,6 +20,7 @@ import {
     wallet: null,
     account: null,
     holdings: null,
+    holdingsError: null,
     epoch: 0,
     busy: false,
     loading: false,
@@ -957,9 +958,7 @@ async function pickWallet() {
 
         state.linked = proof.wallet;
         state.holdings = null;
-
-                state.linked = proof.wallet;
-        state.holdings = null;
+        state.holdingsError = null;
 
         document.dispatchEvent(new Event("ri:wallet-verified"));
 
@@ -1130,7 +1129,7 @@ if (
   const connected =
     state.account?.address === state.linked.address;
 
-  const solBalance = h
+  const solBalance = h?.solRaw != null
     ? nice(Number(decimal(h.solRaw, 9))) + " SOL"
     : "—";
 
@@ -1408,6 +1407,12 @@ if (
 
   holdingsRoot.append(heading);
 
+  if (state.holdingsError) {
+    const message = make("p", "rt-warning", state.holdingsError);
+    message.setAttribute("role", "status");
+    holdingsRoot.append(message);
+  }
+
   // Existing pending trade controls.
 
   if (state.pending) {
@@ -1436,6 +1441,8 @@ if (
   }
 
   if (!h) {
+    if (state.holdingsError && !state.loading) return;
+
     holdingsRoot.append(
       make(
         "p",
@@ -1447,6 +1454,18 @@ if (
     );
 
     return;
+  }
+
+  const tokenBalancesIncomplete = h.tokenBalancesComplete === false;
+  const balanceWarnings = [];
+
+  if (h.solRaw == null) balanceWarnings.push("SOL balance unavailable.");
+  if (tokenBalancesIncomplete) balanceWarnings.push("Some token balances are unavailable.");
+
+  if (balanceWarnings.length) {
+    const message = make("p", "rt-warning", balanceWarnings.join(" ") + " Select Refresh to retry.");
+    message.setAttribute("role", "status");
+    holdingsRoot.append(message);
   }
 
   let total = 0;
@@ -1468,7 +1487,7 @@ if (
   );
 
   for (const [label, value] of [
-    ["Estimated token value", dollars(total)],
+    ["Estimated token value", tokenBalancesIncomplete ? "—" : dollars(total)],
     ["SOL balance", solBalance]
   ]) {
     const metric = make(
@@ -1601,18 +1620,20 @@ function holdingValue(token) {
     : -1;
 }
 
-const rows = [
-  {
+const rows = [...h.tokens];
+
+if (h.solRaw != null) {
+  rows.push({
     mint: SOL,
     symbol: "SOL",
     name: "Solana",
     raw: h.solRaw,
     decimals: 9,
     price: h.solPrice
-  },
+  });
+}
 
-  ...h.tokens
-].sort((a, b) => holdingValue(b) - holdingValue(a));
+rows.sort((a, b) => holdingValue(b) - holdingValue(a));
 
 const pageSize = 5;
 
@@ -1868,30 +1889,30 @@ holdingsRoot.append(
   async function loadHoldings() {
     if (state.loading || !state.linked) return;
 
-    const user = state.user;
+    const epoch = state.epoch;
     const address = state.linked.address;
+    const isCurrent = () =>
+      epoch === state.epoch && address === state.linked?.address;
 
     state.loading = true;
+    state.holdingsError = null;
     renderAccount();
 
     try {
-     const data = await api("/holdings?fresh=1");
-
-      if (
-        user !== state.user ||
-        address !== state.linked?.address
-      ) {
-        return;
-      }
+      const data = await api("/holdings?fresh=1");
+      if (!isCurrent()) return;
 
       state.holdings = data;
-      renderAccount();
-
       if (!data.pricesAvailable) {
-        notice(
-          "Balances loaded; token prices are temporarily unavailable."
-        );
+        notice("Balances loaded; token prices are temporarily unavailable.");
       }
+    } catch (error) {
+      if (!isCurrent()) return;
+
+      const reason = error.name === "TimeoutError"
+        ? "The request timed out."
+        : error.message || "The balance service is unavailable.";
+      state.holdingsError = "Could not load wallet balances. " + reason;
     } finally {
       state.loading = false;
       renderAccount();
@@ -2615,6 +2636,7 @@ function openTrade(
     state.user = user;
     state.linked = null;
     state.holdings = null;
+    state.holdingsError = null;
     state.pending = null;
 
     invalidate();
