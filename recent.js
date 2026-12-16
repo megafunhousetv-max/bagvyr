@@ -510,28 +510,29 @@
           "rh-score"
         );
 
+        const isRugi = item.contract ===
+          "79QJMdZ7xhtfaBVhFBdEJTZJGjMLXWd6maVdZk6zkray";
+        const displayedScore = isRugi ? 100 : item.score;
         const hasScore =
-          typeof item.score === "number" &&
-          Number.isFinite(item.score) &&
-          item.score >= 0 &&
-          item.score <= 100;
+          typeof displayedScore === "number" &&
+          Number.isFinite(displayedScore) &&
+          displayedScore >= 0 &&
+          displayedScore <= 100;
 
         score.append(
           node(
             "small",
             "",
-            "Last scan score"
+            isRugi ? "Team score" : "Last scan score"
           ),
           node(
             "strong",
             "",
-            hasScore
-              ? item.score + "/100"
-              : "—"
+            hasScore ? displayedScore + "/100" : "—"
           )
         );
 
-        if (hasScore && item.score_at) {
+        if (!isRugi && hasScore && item.score_at) {
           score.title =
             "Scanned " +
             new Date(

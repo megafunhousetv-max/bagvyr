@@ -1401,6 +1401,23 @@ function renderScore(
     officialToken ? "MANUAL SCORE · RUGINSPECT TEAM" : "RUGINSPECT SCORE"
   );
 
+  if (elements.riskLevel) {
+    elements.riskLevel.style.display = officialToken ? "none" : "";
+  }
+
+  if (officialToken) {
+    if (scoreElement) {
+      scoreElement.textContent = "100";
+      scoreElement.style.cursor = "";
+      scoreElement.removeAttribute("role");
+      scoreElement.removeAttribute("tabindex");
+      scoreElement.removeAttribute("aria-label");
+      scoreElement.onclick = null;
+      scoreElement.onkeydown = null;
+    }
+    return;
+  }
+
   if (scoreElement) {
     const showBreakdown = () => {
       if (!Array.isArray(scoreObject?.breakdown)) {
@@ -4951,9 +4968,14 @@ async function refreshMarket() {
         data.liquidityUsd
       ]);
 
-    if (
-      liquidityUsd !== null
-    ) {
+    if (data.liquidityScope === "launchlab_curve") {
+      setText(
+        elements.liveLiquidity,
+        `${formatNumber(data.curveReserveSol, 2)} SOL on curve`
+      );
+      setText(elements.exitLiquidity, "—");
+      setExitClass(elements.exitLiquidity, null);
+    } else if (liquidityUsd !== null) {
       setText(
         elements.liveLiquidity,
         formatCurrencyCompact(
@@ -8222,11 +8244,15 @@ function renderAnalysisHighlights(
     data.token?.marketCapUsd
   );
 
-  const liquidity = riHighlightNumber(
-    market.liquidityUsd,
-    data.market?.liquidityUsd,
-    data.liquidity?.totalLiquidityUsd
-  );
+  const liquidity =
+    market.liquidityScope === "launchlab_curve" ||
+    data.market?.liquidityScope === "secondary_pool"
+      ? null
+      : riHighlightNumber(
+          market.liquidityUsd,
+          data.market?.liquidityUsd,
+          data.liquidity?.totalLiquidityUsd
+        );
 
   const drop = riHighlightNumber(
     data.market?.dropFromPeakPercent
