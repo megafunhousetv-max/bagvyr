@@ -373,8 +373,13 @@
     function updateWallets() {
       const ring = new Map([...id("tokenInfoGrid")?.querySelectorAll(".ri-overview-metric") || []].map(node =>
         [text(node.querySelector(".ri-overview-label")), node]));
-      all("[data-share]").forEach(node => write(node, text(ring.get(node.dataset.share)?.querySelector(".ri-overview-ring strong")) || "—"));
-      all("[data-count]").forEach(node => {
+      all("[data-share]").forEach(node => {
+        const metric = ring.get(node.dataset.share);
+        const share = text(metric?.querySelector(".ri-overview-ring strong"));
+
+        write(node, !share || share === "—" ? "No data found" : share);
+      });
+            all("[data-count]").forEach(node => {
         const label = text(ring.get(node.dataset.count)?.querySelector("small"));
         const counts = label.match(/^([\d,]+) of ([\d,]+) holders$/);
         write(node, counts ? `${counts[1]} / ${counts[2]}` : "—");
