@@ -5406,7 +5406,11 @@ const monitorAPI =
         throw new Error("Enter a minimum holding greater than zero.");
       }
 
-      if (mint && (mint !== saved.token_mint || (enabled && !saved.enabled))) {
+      const rugiMint = "79QJMdZ7xhtfaBVhFBdEJTZJGjMLXWd6maVdZk6zkray";
+      const mustValidate = mint && mint !== rugiMint &&
+        (mint !== saved.token_mint || (enabled && !saved.enabled));
+
+      if (mustValidate) {
         await tokenAccessWorker("validate", { mint });
       }
 
