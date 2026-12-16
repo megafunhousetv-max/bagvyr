@@ -1402,12 +1402,12 @@ function renderScore(
   );
 
   if (elements.riskLevel) {
-    elements.riskLevel.style.display = officialToken ? "none" : "";
+    elements.riskLevel.style.display = "";
   }
 
   if (officialToken) {
     if (scoreElement) {
-      scoreElement.textContent = "100";
+      scoreElement.textContent = "91";
       scoreElement.style.cursor = "";
       scoreElement.removeAttribute("role");
       scoreElement.removeAttribute("tabindex");
@@ -1415,6 +1415,8 @@ function renderScore(
       scoreElement.onclick = null;
       scoreElement.onkeydown = null;
     }
+
+    setRiskBadge("LOWER DETECTED RISK", "good");
     return;
   }
 
