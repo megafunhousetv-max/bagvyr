@@ -490,7 +490,9 @@ message.textContent =
 renderEarlyRows(data.rows);
 
           message.textContent =
-            (data.symbol || "Token") +
+            (String(data.coverage || "").startsWith("meteora_pool:")
+              ? "First buyers in " + data.coverage.slice("meteora_pool:".length) + " pool"
+              : data.symbol || "Token") +
             " · " +
             data.count +
                         "/50 wallets · updated " +
