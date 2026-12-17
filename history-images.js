@@ -45,6 +45,13 @@
     img.referrerPolicy = "no-referrer";
     img.style.visibility = "hidden";
     avatar.append(img);
+    const rugi = window.RI_RUGI;
+    if (item.contract === rugi?.mint) {
+      img.onload = () => { img.style.visibility = "visible"; };
+      img.onerror = () => img.remove();
+      img.src = rugi.image;
+      return;
+    }
     const candidates = [historyGoodImages.get(item.contract), item.image];
     const tried = new Set();
     let stage = 0, busy = false;

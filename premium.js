@@ -948,7 +948,9 @@ function showPremiumMarket(data) {
 }
 
 function showPremiumImages(values, contract) {
-  const candidates = [...new Set(values)].flatMap(
+  const rugi = window.RI_RUGI;
+  const images = contract === rugi?.mint ? [rugi.image] : values;
+  const candidates = [...new Set(images)].flatMap(
     value => {
       if (typeof value !== "string") return [];
 

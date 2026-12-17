@@ -363,8 +363,11 @@
           row.symbol || row.name || "?"
         ).slice(0, 2);
 
+        const rugi = window.RI_RUGI;
+        const iconURL = row.contract === rugi?.mint ? rugi.image : row.image_url;
+
         try {
-          const url = new URL(row.image_url);
+          const url = new URL(iconURL);
 
           if (
             url.protocol === "https:" &&

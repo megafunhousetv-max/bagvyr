@@ -510,9 +510,9 @@
           "rh-score"
         );
 
-        const isRugi = item.contract ===
-          "79QJMdZ7xhtfaBVhFBdEJTZJGjMLXWd6maVdZk6zkray";
-        const displayedScore = isRugi ? 100 : item.score;
+        const rugi = window.RI_RUGI;
+        const isRugi = item.contract === rugi?.mint;
+        const displayedScore = isRugi ? rugi.score : item.score;
         const hasScore =
           typeof displayedScore === "number" &&
           Number.isFinite(displayedScore) &&

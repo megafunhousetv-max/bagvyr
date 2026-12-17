@@ -2019,6 +2019,17 @@ function tokenIcon(item) {
     .slice(0, 1)
     .toUpperCase();
 
+  const rugi = window.RI_RUGI;
+  if (item.contract === rugi?.mint) {
+    const img = new Image();
+    img.alt = "";
+    img.decoding = "async";
+    img.style.cssText = "display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;";
+    img.onload = () => container.replaceChildren(img);
+    img.src = rugi.image;
+    return container;
+  }
+
   void (async () => {
     // Počkáme na vloženie riadka do stránky.
     await Promise.resolve();
@@ -2221,6 +2232,8 @@ function riValidDisplayScore(value) {
 
 
 function riPaintScore(badge, score) {
+  const rugi = window.RI_RUGI;
+  if (badge.dataset.contract === rugi?.mint) score = rugi.score;
   if (!riValidDisplayScore(score)) return;
 
   const color =

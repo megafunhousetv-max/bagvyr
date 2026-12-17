@@ -1246,8 +1246,10 @@ function renderTokenImage(
     return;
   }
 
-  const list =
-    Array.isArray(candidates)
+  const rugi = window.RI_RUGI;
+  const list = state.currentContract === rugi?.mint
+    ? [rugi.image]
+    : Array.isArray(candidates)
       ? candidates
       : [candidates];
 
@@ -1393,13 +1395,14 @@ function renderScore(
   data
 ) {
   const scoreElement = elements.riskScore;
-  const officialToken = state.currentContract ===
-    "79QJMdZ7xhtfaBVhFBdEJTZJGjMLXWd6maVdZk6zkray";
+  const rugi = window.RI_RUGI;
+  const officialToken = state.currentContract === rugi?.mint;
+  const scoreLabel = scoreElement?.closest(".score-area")?.querySelector(".score-label");
 
-  setText(
-    scoreElement?.closest(".score-area")?.querySelector(".score-label"),
-    officialToken ? "MANUAL SCORE · RUGINSPECT TEAM" : "RUGINSPECT SCORE"
-  );
+  setText(scoreLabel, "RUGINSPECT SCORE");
+  if (scoreLabel) {
+    scoreLabel.title = officialToken ? "Team-assigned score" : "";
+  }
 
   if (elements.riskLevel) {
     elements.riskLevel.style.display = "";
@@ -1407,7 +1410,7 @@ function renderScore(
 
   if (officialToken) {
     if (scoreElement) {
-      scoreElement.textContent = "91";
+      scoreElement.textContent = String(rugi.score);
       scoreElement.style.cursor = "";
       scoreElement.removeAttribute("role");
       scoreElement.removeAttribute("tabindex");
@@ -9651,7 +9654,9 @@ async function tryLogoSources(sources) {
   }
 }
 
-logo = await tryLogoSources([
+const rugi = window.RI_RUGI;
+const officialToken = contract === rugi?.mint;
+logo = await tryLogoSources(officialToken ? [rugi.image] : [
   logoUrl,
   data.token?.image,
   data.pumpfun?.image
@@ -9719,7 +9724,7 @@ if (!logo) {
       ? data.score
       : data.score?.value ?? data.score?.score;
 
-  const parsedScore = riCardNumber(rawScore);
+  const parsedScore = officialToken ? rugi.score : riCardNumber(rawScore);
 
   const score =
     parsedScore !== null && parsedScore <= 100
