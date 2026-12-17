@@ -29,6 +29,11 @@ const riBoardLive = new Map();
 const riBoardLiveJobs = new Map();
 
 function riPaintBoardMarket() {
+  for (const cell of document.querySelectorAll("[data-ri-ad-market-contract]")) {
+    const field = riBoardLive.get(cell.dataset.riAdMarketContract)?.marketCapUsd;
+    if (field) cell.textContent = money(field.value);
+  }
+
   const rows = root.querySelectorAll(
     "tr[data-ri-market-contract]"
   );
@@ -121,24 +126,20 @@ const finished =
 }
 
 async function riRefreshBoardMarket() {
-  if (
-    document.hidden ||
-    location.hash !== "#trending"
-  ) {
-    return;
-  }
+  if (document.hidden) return;
 
-  const rows = root.querySelectorAll(
-    "tr[data-ri-market-contract]"
+  const rows = location.hash === "#trending"
+    ? root.querySelectorAll("tr[data-ri-market-contract]")
+    : [];
+
+  const adValues = document.querySelectorAll(
+    ".active-page [data-ri-ad-market-contract]"
   );
 
-  const contracts = [
-    ...new Set(
-      [...rows].map(row => {
-        return row.dataset.riMarketContract;
-      })
-    )
-  ].filter(validContract);
+  const contracts = [...new Set([
+    ...Array.from(rows, row => row.dataset.riMarketContract),
+    ...Array.from(adValues, cell => cell.dataset.riAdMarketContract)
+  ])].filter(validContract);
 
   await Promise.allSettled(
     contracts.map(async contract => {
@@ -176,7 +177,9 @@ async function riRefreshBoardMarket() {
       const job = (async () => {
         try {
           const url = new URL(
-            "/api/board-market",
+            contract === window.RI_RUGI?.mint
+              ? "/api/market"
+              : "/api/board-market",
             API
           );
 
@@ -2754,6 +2757,17 @@ function tokenContent(item) {
 
 let homeAdsSignature = "";
 
+function riAdMarketValue(item, tag, className) {
+  const isRugi = item.contract === window.RI_RUGI?.mint;
+  const value = isRugi
+    ? riBoardLive.get(item.contract)?.marketCapUsd?.value
+    : item.market_cap_usd;
+
+  const cell = element(tag, className, money(value));
+  if (isRugi) cell.dataset.riAdMarketContract = item.contract;
+  return cell;
+}
+
 function renderHomeAdvertisements(items) {
   const home = document.getElementById("home");
   const hero = home?.querySelector(".hero-content");
@@ -2864,16 +2878,8 @@ function renderHomeAdvertisements(items) {
     );
 
     marketCap.append(
-      element(
-        "span",
-        "ri-home-ad-caption",
-        "Market cap"
-      ),
-      element(
-        "strong",
-        "ri-home-ad-value",
-        money(item.market_cap_usd)
-      )
+      element("span", "ri-home-ad-caption", "Market cap"),
+      riAdMarketValue(item, "strong", "ri-home-ad-value")
     );
 
     stats.append(score, marketCap);
@@ -2936,11 +2942,7 @@ function riTrendingAllowed(item) {
             "ri-trend-ad-metric-label",
             "Market cap"
           ),
-          element(
-            "span",
-            "ri-trend-ad-metric-value",
-            money(item.market_cap_usd)
-          )
+          riAdMarketValue(item, "span", "ri-trend-ad-metric-value")
         );
 
         footer.append(
@@ -3224,14 +3226,9 @@ document.addEventListener(
   }
 );
 
-window.addEventListener(
-  "hashchange",
-  () => {
-    if (location.hash === "#trending") {
-      void riRefreshBoardMarket();
-    }
-  }
-);
+window.addEventListener("hashchange", () => {
+  queueMicrotask(() => void riRefreshBoardMarket());
+});
 
   render();
   refresh();
