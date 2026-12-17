@@ -59,9 +59,10 @@ const snapshot =
       if (!cell) return;
 
       const field = snapshot[key];
-
       if (field) {
-        cell.textContent = money(field.value);
+        cell.textContent = field.unit === "SOL"
+          ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(field.value) + " SOL on curve"
+          : money(field.value);
       }
 
       const stale =
@@ -248,6 +249,17 @@ async function riRefreshBoardMarket() {
 
               received++;
             }
+          }
+
+          const reserve = result.liquidityScope === "launchlab_curve"
+            ? numeric(result.curveReserveSol)
+            : null;
+
+          if (reserve !== null) {
+            snapshot.liquidityUsd = { value: reserve, time, unit: "SOL" };
+            received++;
+          } else if (snapshot.liquidityUsd?.unit === "SOL" && result.liquidityScope !== "launchlab_curve") {
+            delete snapshot.liquidityUsd;
           }
 
           snapshot.failed =
@@ -780,7 +792,9 @@ function inspectedLaunchCell(item) {
 
       const change = element("td", "ri-inspected-change", "—");
 
-      const liquidity = element("td", "", money(item.liquidity_usd));
+      const liquidity = element("td", "", item.contract === window.RI_RUGI?.mint
+        ? "—"
+        : money(item.liquidity_usd));
       liquidity.dataset.riMarketField = "liquidityUsd";
 
       const volume = element("td", "", money(item.volume_24h_usd));
@@ -3103,7 +3117,9 @@ row.dataset.riSavedMarketCap =
 
       for (const value of [
         money(item.market_cap_usd),
-        money(item.liquidity_usd),
+        item.contract === window.RI_RUGI?.mint
+          ? "—"
+          : money(item.liquidity_usd),
         money(item.volume_24h_usd),
         holders(item.holder_count),
         age(item.token_created_at)
