@@ -415,16 +415,28 @@
       Math.floor(age) +
         (Math.floor(age) === 1 ? " day" : " days");
 
+    const curveReserve = contract === "79QJMdZ7xhtfaBVhFBdEJTZJGjMLXWd6maVdZk6zkray"
+      ? data.curveReserve
+      : null;
+    const curveSol = riCardNumber(curveReserve?.sol);
+    const curveUsd = riCardNumber(curveReserve?.usd);
+
+    const liquidityText = curveUsd !== null
+      ? riCardMoney(curveUsd)
+      : curveSol !== null
+        ? `${curveSol.toFixed(2)} SOL`
+        : riCardMoney(
+            market.liquidityUsd ??
+            data.liquidity?.currentLiquidityUsd ??
+            data.liquidity?.totalLiquidityUsd
+          );
+
     const values = [
       riCardMoney(
         market.marketCapUsd ?? token.marketCapUsd
       ),
 
-      riCardMoney(
-        market.liquidityUsd ??
-        data.liquidity?.currentLiquidityUsd ??
-        data.liquidity?.totalLiquidityUsd
-      ),
+      liquidityText,
 
       riCardMoney(market.volume24hUsd),
 
