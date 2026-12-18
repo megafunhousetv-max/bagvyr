@@ -2878,6 +2878,86 @@
     align-content: center;
   }
 }
+
+#home .ri-launch-card.ri-home-ca-strip[data-launch-ca] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 0;
+  padding: 9px 14px;
+  border: 1px solid #536e65;
+  border-radius: 12px;
+  background: #10191a;
+  box-shadow: none;
+  color: #e2eee8;
+}
+
+#home .ri-home-ca-strip .ri-home-ca-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+#home .ri-home-ca-strip .ri-home-ca-avatar {
+  display: block;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+#home .ri-home-ca-strip .ri-home-ca-identity strong {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+#home .ri-home-ca-strip .ri-home-ca-crown {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  color: #9acabd;
+}
+
+#home .ri-home-ca-strip .ri-home-ca-label {
+  color: #a1b5ad;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#home .ri-home-ca-strip .ri-home-ca-address {
+  min-width: 0;
+}
+
+#home .ri-home-ca-strip .ri-launch-ca-line {
+  gap: 12px;
+}
+
+#home .ri-home-ca-strip .ri-launch-ca-line code {
+  color: #c2d6cf;
+  font-size: 12px;
+}
+
+#home .ri-launch-card.ri-home-ca-strip[data-launch-ca] .ri-ca-copy-button {
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid #536e65;
+  border-radius: 8px;
+  color: #e2eee8;
+}
+
+#home .ri-launch-card.ri-home-ca-strip[data-launch-ca] .ri-ca-copy-button:hover {
+  background: #23332f;
+}
+
+@media (max-width: 480px) {
+  #home .ri-launch-card.ri-home-ca-strip[data-launch-ca] {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 9px 12px;
+  }
+}
 </style>
 </head>
 
@@ -3025,7 +3105,7 @@
         <h1 class="ri-home-slogan">See Through the <span>Rugs</span></h1>
 
         <p class="hero-description">
-          On-chain analysis for Solana tokens.
+          RugInspect Premium unlocks unlimited AI analysis on the web and brings every Premium analysis feature straight to our Premium Telegram bot. Just send a token’s contract address to get the full analysis in chat.
         </p>
 
 
@@ -3097,55 +3177,39 @@
     </a>
   </aside>
 
-<aside class="ri-launch-card" data-launch-ca aria-label="Official RugInspect contract" hidden>
-  <div class="ri-ca-crown" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+<aside class="ri-launch-card ri-home-ca-strip"
+       data-launch-ca
+       aria-label="Official RugInspect contract"
+       hidden>
+  <div class="ri-home-ca-identity">
+    <img class="ri-home-ca-avatar" src="/RUGI.png" alt="" width="34" height="34">
+    <strong>$RUGI</strong>
+
+    <svg class="ri-home-ca-crown" viewBox="0 0 24 24"
+         fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 6l4.5 4L12 4l4.5 6L21 6l-2 14H5L3 6z"/>
     </svg>
+
+    <span class="ri-home-ca-label">Solana CA</span>
   </div>
 
-  <div class="ri-ca-copy">
-    <span class="ri-launch-label">Premium for holders</span>
+  <div class="ri-home-ca-address">
+    <div class="ri-launch-ca-line">
+      <code></code>
 
-    <h2 class="ri-launch-title">
-      Hold our token. Unlock unlimited <strong>Premium.</strong>
-    </h2>
-
-    <p>The RugInspect token is live on Solana. Hold it to unlock Premium features.</p>
-
-    <p class="ri-ca-free">
-      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-        <circle cx="10" cy="10" r="9" fill="#68e9bd"/>
-        <path d="M6 10l2.5 2.5L14 7" stroke="#09281f"
-              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <span>Basic analysis &amp; our Telegram bot stay free.</span>
-    </p>
-  </div>
-
-  <div class="ri-ca-side">
-    <span class="ri-ca-badge">RugInspect Token</span>
-
-    <div class="ri-ca-panel">
-      <span class="ri-launch-label">Solana CA</span>
-
-      <div class="ri-launch-ca-line">
-        <code></code>
-
-        <button class="ri-ca-copy-button" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
-               aria-hidden="true">
-            <rect x="7" y="7" width="13" height="14" rx="2"/>
-            <path d="M16 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/>
-          </svg>
-          <span data-copy-label>Copy CA</span>
-        </button>
-      </div>
-
-      <span class="ri-launch-status" role="status"></span>
+      <button class="ri-ca-copy-button" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <rect x="7" y="7" width="13" height="14" rx="2"/>
+          <path d="M16 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/>
+        </svg>
+        <span data-copy-label>Copy CA</span>
+      </button>
     </div>
+
+    <span class="ri-launch-status" role="status"></span>
   </div>
 </aside>
 </div>
