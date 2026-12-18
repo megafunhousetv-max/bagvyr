@@ -78,11 +78,11 @@
     return "$" + number.toFixed(2);
   }
 
-  function riCardPercent(value) {
+  function riCardPercent(value, fallback = "—") {
     const number = riCardNumber(value);
 
     return number === null || number > 100
-      ? "—"
+      ? fallback
       : number.toFixed(2).replace(/\.?0+$/, "") + "%";
   }
 
@@ -446,10 +446,11 @@
 
       riCardPercent(top10),
 
-      riCardPercent(data.creator?.supplyOwned),
+      riCardPercent(data.creator?.supplyOwned, "Not found"),
 
       riCardPercent(
-        provider.bundler_holding_percent
+        provider.bundler_holding_percent,
+        "Not found"
       ),
 
       ageText
