@@ -74,7 +74,62 @@
             <div data-risk-list></div>
             <div class="rsa-concentration">${icon("people")}<div><strong>Top 10 holders</strong><small>Share of token supply</small></div>${meter}${field("highlightTop10")}</div>
           </section>
-          ${card("Token Checks",lines([["Mint authority","mintAuthorityStatus"],["Freeze authority","freezeAuthorityStatus"],["Metadata","metadataStatusDetail"]]))}
+
+          <div class="rsa-rugi-column">
+            ${card("Token Checks",lines([["Mint authority","mintAuthorityStatus"],["Freeze authority","freezeAuthorityStatus"],["Metadata","metadataStatusDetail"]]))}
+
+            <aside class="rsa-rugi-ad" aria-label="RugInspect official token promotion" hidden>
+
+              <img
+                class="rsa-rugi-image"
+                data-rugi-ad-image
+                alt="RugInspect Token"
+                width="64"
+                height="64"
+              >
+
+              <div class="rsa-rugi-content">
+
+                <div class="rsa-rugi-heading">
+                  <strong>RugInspect Token</strong>
+                  <span class="rsa-rugi-ticker">$RUGI</span>
+                  <small>Official token</small>
+                  <small class="rsa-rugi-sponsored">Sponsored</small>
+                </div>
+
+                <div class="rsa-rugi-contract">
+
+                  <code
+                    data-rugi-ad-ca
+                    aria-label="RUGI contract address"
+                  ></code>
+
+                  <button
+                    type="button"
+                    class="rsa-rugi-copy"
+                    data-rugi-ad-copy
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="8" y="8" width="12" height="12" rx="2"/>
+                      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
+                    </svg>
+                    <span aria-live="polite">Copy CA</span>
+                  </button>
+
+                </div>
+              </div>
+
+            </aside>
+          </div>
+
         </div>
       </section>
       <section id="rsa-wallets" hidden>
@@ -163,6 +218,67 @@
     const find = selector => shell.querySelector(selector);
     const all = selector => [...shell.querySelectorAll(selector)];
     const panel = key => find(`#rsa-${key}`);
+
+    const rugiAd = find(".rsa-rugi-ad");
+    const rugi = window.RI_RUGI;
+
+    if (
+      rugiAd &&
+      typeof rugi?.mint === "string" &&
+      /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(rugi.mint) &&
+      typeof rugi.image === "string" &&
+      rugi.image
+    ) {
+      const address = find("[data-rugi-ad-ca]");
+      const copyButton = find("[data-rugi-ad-copy]");
+      const copyLabel = copyButton.querySelector("span");
+      let copyTimer;
+
+      find("[data-rugi-ad-image]").src = rugi.image;
+
+      address.textContent = rugi.mint;
+      address.title = rugi.mint;
+
+      rugiAd.hidden = false;
+
+      copyButton.addEventListener("click", async () => {
+        clearTimeout(copyTimer);
+
+        let copied = false;
+
+        try {
+          await navigator.clipboard.writeText(rugi.mint);
+          copied = true;
+        } catch {
+          const selection = window.getSelection();
+
+          if (selection) {
+            const range = document.createRange();
+
+            range.selectNodeContents(address);
+            selection.removeAllRanges();
+            selection.addRange(range);
+
+            try {
+              copied = document.execCommand("copy");
+            } catch {
+              copied = false;
+            }
+
+            if (copied) selection.removeAllRanges();
+          }
+        }
+
+        copyLabel.textContent = copied
+          ? "Copied!"
+          : "Copy manually";
+
+        copyTimer = setTimeout(() => {
+          copyLabel.textContent = "Copy CA";
+        }, 2000);
+      });
+    }
+
     const controls = all(".rsa-tools [data-tool]");
     const originalTool = key => id("riScannerToolsHost")?.querySelector(`[data-embedded-tool="${key}"]`);
     const context = id("riTokenContext");
