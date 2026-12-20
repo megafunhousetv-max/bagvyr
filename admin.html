@@ -4099,6 +4099,57 @@ aria-controls="premiumSection"
     <p id="riTaResult" role="status" style="margin: 8px 0 0"></p>
   </details>
 
+  <section
+  id="riTgPublicModeV2"
+  hidden
+  style="
+    padding:20px;
+    margin-bottom:20px;
+    border:1px solid #245343;
+    border-radius:16px;
+    background:#071b14;
+    color:#eafff6;
+  "
+>
+
+  <h3 style="margin:0 0 18px">
+    Premium Telegram Bot
+  </h3>
+
+  <div style="
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:15px;
+    flex-wrap:wrap;
+  ">
+
+    <strong>Public Access</strong>
+
+    <button
+      type="button"
+      id="riTgPublicModeButton"
+      disabled
+    >
+      Loading…
+    </button>
+
+  </div>
+
+  <p
+    id="riTgPublicModeStatus"
+    role="status"
+    style="
+      margin:15px 0 0;
+      font-size:13px;
+      color:#abc6ba;
+    "
+  >
+    Loading settings…
+  </p>
+
+</section>
+
   <div
     id="riPremiumRoot"
     data-premium-admin
@@ -4189,6 +4240,66 @@ aria-controls="premiumSection"
   </article>
 
 </div>
+
+<section class="monthly-visitors" id="riTgStatsV2">
+
+  <div class="monthly-visitors-heading">
+    <h2>Telegram Bot Statistics</h2>
+
+    <input
+      id="riTgStatsDate"
+      type="date"
+      aria-label="Statistics day"
+      style="width:auto"
+    >
+  </div>
+
+  <p
+    class="monthly-visitors-note"
+    id="riTgStatsTotals"
+  >Loading…</p>
+
+  <div class="monthly-visitors-scroll">
+
+    <table style="width:100%;text-align:left">
+      <thead>
+        <tr>
+          <th>Bot</th>
+          <th>Daily users</th>
+          <th>Daily analyses</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        <tr>
+          <th>Free</th>
+          <td id="riTgFreeUsers">—</td>
+          <td id="riTgFreeAnalyses">—</td>
+        </tr>
+
+        <tr>
+          <th>Premium</th>
+          <td id="riTgPremiumUsers">—</td>
+          <td id="riTgPremiumAnalyses">—</td>
+        </tr>
+
+        <tr>
+          <th>Total</th>
+          <td id="riTgAllUsers">—</td>
+          <td id="riTgAllAnalyses">—</td>
+        </tr>
+      </tbody>
+    </table>
+
+  </div>
+
+  <p
+    class="monthly-visitors-note"
+    id="riTgStatsStatus"
+    role="status"
+  ></p>
+
+</section>
 
 <section
   class="monthly-visitors"
@@ -6939,6 +7050,7 @@ const fields = {
 
           renderMonthlyVisitors(data.monthly_visitors);
           void window.RI_DAILY_STATS?.refresh();
+          void window.RI_TG_STATS_V2?.refresh();
 
           $("monthLabel").textContent =
             "Since " +
@@ -7142,6 +7254,158 @@ const fields = {
 <script src="smart.js?v=22"></script>
 <script src="admin-support.js?v=1"></script>
 <script src="admin-daily.js?v=3"></script>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  const date = $("riTgStatsDate");
+  const totals = $("riTgStatsTotals");
+  const status = $("riTgStatsStatus");
+
+  const fields = {
+    riTgFreeUsers: "free_users",
+    riTgFreeAnalyses: "free_analyses",
+    riTgPremiumUsers: "premium_users",
+    riTgPremiumAnalyses: "premium_analyses",
+    riTgAllUsers: "total_users",
+    riTgAllAnalyses: "total_analyses"
+  };
+
+  let version = 0;
+  let initialized = false;
+
+  const today = () =>
+    new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Europe/Bratislava",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date());
+
+  const fmt = n =>
+    n == null
+      ? "—"
+      : Number(n).toLocaleString("sk-SK");
+
+  function clear() {
+    version++;
+
+    totals.textContent = "—";
+    status.textContent = "";
+
+    Object.keys(fields).forEach(id => {
+      $(id).textContent = "—";
+    });
+  }
+
+  async function refresh() {
+    const client = window.BAGVYR_ADMIN_CLIENT;
+
+    if (
+      !client ||
+      !date.value ||
+      date.value > today()
+    ) {
+      return;
+    }
+
+    date.max = today();
+
+    const current = ++version;
+
+    status.textContent = "Loading…";
+
+    try {
+      const { data, error } = await client.rpc(
+        "ri_admin_tg_stats_v2",
+        {
+          p_day: date.value
+        }
+      );
+
+      if (current !== version) return;
+
+      if (error || !data) {
+        throw new Error("Stats unavailable");
+      }
+
+      for (const [id, key] of Object.entries(fields)) {
+        $(id).textContent = fmt(data[key]);
+      }
+
+      totals.textContent =
+        "Premium verified: " +
+        fmt(data.premium_active) +
+        " · Linked accounts: " +
+        fmt(data.premium_linked) +
+        " · Premium users tracked: " +
+        fmt(data.premium_seen);
+
+      status.textContent =
+        "Europe/Bratislava · Usage tracking since " +
+        data.tracking_started_day +
+        " · — = not recorded";
+
+    } catch {
+      if (current !== version) return;
+
+      Object.keys(fields).forEach(id => {
+        $(id).textContent = "—";
+      });
+
+      totals.textContent = "—";
+
+      status.textContent =
+        "Could not load Telegram statistics.";
+    }
+  }
+
+  function init() {
+    const client = window.BAGVYR_ADMIN_CLIENT;
+
+    if (!client || initialized) return;
+
+    initialized = true;
+
+    date.max = date.value = today();
+
+    date.addEventListener("change", refresh);
+
+    client.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        clear();
+      } else {
+        setTimeout(refresh, 0);
+      }
+    });
+
+    document.addEventListener(
+      "bagvyr:admin-section",
+      event => {
+        if (event.detail.section === "overview") {
+          void refresh();
+        }
+      }
+    );
+
+    void refresh();
+  }
+
+  window.RI_TG_STATS_V2 = {
+    refresh,
+    clear
+  };
+
+  window.addEventListener(
+    "bagvyr-admin-ready",
+    init
+  );
+
+  init();
+})();
+</script>
+
 <script src="admin-telegram.js?v=2"></script>
 <script src="admin-telegram-messages.js?v=4"></script>
 <script>
@@ -7371,6 +7635,206 @@ const fields = {
   }
 })();
 </script>
+
+<script>
+(() => {
+
+  const box = document.getElementById(
+    "riTgPublicModeV2"
+  );
+
+  const button = document.getElementById(
+    "riTgPublicModeButton"
+  );
+
+  const status = document.getElementById(
+    "riTgPublicModeStatus"
+  );
+
+  let client;
+
+  let version = 0;
+  let enabled = false;
+  let busy = false;
+
+
+  function render(value) {
+
+    enabled = value;
+
+    button.textContent = value
+      ? "Disable Public Access"
+      : "Enable Public Access";
+
+    status.textContent = value
+      ? "ON · Premium Bot is public. Free Bot redirects."
+      : "OFF · Normal Premium verification is active.";
+
+    box.hidden = false;
+
+  }
+
+
+  async function load() {
+
+    if (!client || busy) return;
+
+    const current = ++version;
+
+    button.disabled = true;
+
+    try {
+
+      const { data, error } = await client.rpc(
+        "ri_admin_tg_public_mode_v2",
+        {}
+      );
+
+      if (current !== version) return;
+
+      if (
+        error ||
+        typeof data?.enabled !== "boolean"
+      ) {
+        throw new Error("Could not load settings.");
+      }
+
+      render(data.enabled);
+
+      button.disabled = false;
+
+    } catch {
+
+      if (current !== version) return;
+
+      status.textContent =
+        "Could not load Telegram access settings.";
+
+      box.hidden = false;
+
+    }
+
+  }
+
+
+  button.addEventListener(
+    "click",
+    async () => {
+
+      if (busy || button.disabled) return;
+
+      const next = !enabled;
+
+      if (
+        next &&
+        !window.confirm(
+          "Make the Premium Telegram Bot public and redirect the Free Bot?"
+        )
+      ) {
+        return;
+      }
+
+      busy = true;
+
+      button.disabled = true;
+
+      const current = ++version;
+
+      try {
+
+        const { data, error } = await client.rpc(
+          "ri_admin_tg_public_mode_v2",
+          {
+            p_enabled: next
+          }
+        );
+
+        if (current !== version) return;
+
+        if (
+          error ||
+          typeof data?.enabled !== "boolean"
+        ) {
+          throw new Error("Could not save settings.");
+        }
+
+        render(data.enabled);
+
+      } catch {
+
+        if (current === version) {
+          status.textContent =
+            "Could not save. Reloading actual status…";
+        }
+
+      } finally {
+
+        busy = false;
+
+        if (current === version) {
+          void load();
+        }
+
+      }
+
+    }
+  );
+
+
+  function init() {
+
+    if (
+      client ||
+      !window.BAGVYR_ADMIN_CLIENT
+    ) {
+      return;
+    }
+
+    client = window.BAGVYR_ADMIN_CLIENT;
+
+    client.auth.onAuthStateChange(
+      (_event, session) => {
+
+        version++;
+
+        box.hidden = true;
+
+        button.disabled = true;
+
+        if (session) {
+          setTimeout(load, 0);
+        }
+
+      }
+    );
+
+    document.addEventListener(
+      "bagvyr:admin-section",
+      event => {
+
+        if (
+          event.detail.section === "premium"
+        ) {
+          void load();
+        }
+
+      }
+    );
+
+    void load();
+
+  }
+
+  window.addEventListener(
+    "bagvyr-admin-ready",
+    init
+  );
+
+  init();
+
+})();
+</script>
+
 <script src="fomo.js?v=1"></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
