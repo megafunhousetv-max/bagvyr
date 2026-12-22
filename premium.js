@@ -63,7 +63,8 @@ const keys = [
 
     const accessKeys = [
       ...modules.map(([key]) => key),
-      "history"
+      "history",
+      "rug_memory"
     ];
 
     const checks = key => `
@@ -564,6 +565,21 @@ style.textContent += `
   <small>
     Verejne = všetci prihlásení.
     Každý vidí iba svoju históriu.
+  </small>
+</div>
+
+<div
+  class="rp-controls"
+  data-admin-control
+  hidden
+>
+  <strong>Rug Memory</strong>
+
+  ${checks("rug_memory")}
+
+  <small>
+    Pre Premium = používatelia s aktívnym Premium.
+    Verejne = dostupné aj bez prihlásenia.
   </small>
 </div>
 
