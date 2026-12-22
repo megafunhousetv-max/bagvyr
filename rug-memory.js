@@ -27,7 +27,13 @@
   let root, mint = "", active = false;
   let report = null, request = null, focus = "", loadedAt = 0;
 
-  const css = document.createElement("style");
+const aiCache = new Map();
+
+let aiView = null;
+let aiTimer = null;
+let aiEpoch = 0;
+
+const css = document.createElement("style");
 
   css.textContent = `
     .rm-root {
@@ -55,7 +61,42 @@
       letter-spacing:-.3px;
     }
 
-    .rm-root .rm-muted {
+.rm-root .rm-detail-stack {
+  display:grid;
+  gap:12px;
+  min-width:0;
+}
+
+.rm-root .rm-ai-card {
+  border-color:#35745b;
+  background:linear-gradient(145deg,#10291f,#091b15);
+}
+
+.rm-root .rm-ai-text {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  line-height:1.65;
+  margin:10px 0;
+  color:#dcece4;
+}
+
+.rm-root .rm-group-holding {
+  color:#80e7bf;
+  font-weight:600;
+  overflow-wrap:anywhere;
+}
+
+.rm-root .rm-group-member {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:7px 0;
+  border-bottom:1px solid #21483a;
+}
+
+.rm-root .rm-muted {
       color:var(--rsa-muted,#a9bfb5);
       font-size:12px;
       line-height:1.55;
@@ -1277,7 +1318,785 @@ scanStatusCell(w)
   }
 
 
-  function render() {
+function groupPct(value) {
+
+  if (value === null || value === undefined) {
+    return "Holding unavailable";
+  }
+
+  const m =
+    /^(\d{1,3})(?:\.(\d{1,8}))?$/.exec(String(value));
+
+  if (!m || Number(value) > 100) {
+    return "Holding unavailable";
+  }
+
+  const fraction = m[2] || "";
+
+  const digits = Number(m[1]) === 0 &&
+    Number("0." + (fraction.slice(0, 2) || "0")) === 0
+
+    ? fraction.replace(/0+$/, "")
+
+    : fraction.slice(0, 2);
+
+  return "≥ " + m[1] +
+    (digits ? "." + digits : "") + "%";
+
+}
+
+
+function groupPanel() {
+
+  const card = el("section", "rm-card");
+
+  card.append(
+    el("h4", "", "Wallet groups & bundle evidence")
+  );
+
+  const g = report?.group_report;
+
+  if (g?.success !== true) {
+
+    card.append(
+      el("div", "rm-muted", "Group data unavailable.")
+    );
+
+    return card;
+
+  }
+
+  const metrics = el("div", "rm-metrics");
+
+  for (const [label, value] of [
+
+    ["Funding groups", num(g.funding_group_count)],
+
+    ["Same-slot groups", num(g.same_slot_group_count)],
+
+    ["Unique group wallets", num(g.unique_group_wallets)],
+
+    [
+      "Confirmed bundles",
+      g.confirmed_bundle_count == null
+        ? "Unknown"
+        : num(g.confirmed_bundle_count)
+    ]
+
+  ]) {
+
+    const row = el("div", "rm-metric");
+
+    row.append(
+
+      el("div", "rm-muted", label),
+
+      el("strong", "", value)
+
+    );
+
+    metrics.append(row);
+
+  }
+
+  card.append(metrics);
+
+
+  const total = g.unique_group_holding;
+
+  card.append(
+
+    el(
+      "p",
+      "rm-group-holding",
+      "Unique group holding: " +
+      groupPct(total?.minimum_supply_pct)
+    ),
+
+    el(
+      "div",
+      "rm-muted",
+      num(total?.covered_wallets) + " / " +
+      num(total?.wallet_count) +
+      " wallets included in the saved snapshot. Groups may overlap."
+    )
+
+  );
+
+
+  for (const group of list(g.groups)) {
+
+    const title = group.bundle_confirmed === true
+      ? "Bundle"
+      : "Group";
+
+    const typeName = group.group_type === "shared_funder"
+
+      ? "Shared funding"
+
+      : group.group_type === "same_slot_buy"
+
+        ? "Same-slot purchases"
+
+        : words(group.group_type);
+
+
+    const item = el("details", "rm-proof");
+
+    item.open = list(group.wallets).includes(focus);
+
+
+    item.append(
+
+      el(
+        "summary",
+        "",
+        title + " " + num(group.group_number) +
+        " · " + typeName +
+        " · " + num(group.wallet_count) + " wallets"
+      )
+
+    );
+
+
+    item.append(
+
+      el(
+        "p",
+        "rm-group-holding",
+        groupPct(group.holding?.minimum_supply_pct)
+      ),
+
+      el(
+        "div",
+        "rm-muted",
+        num(group.holding?.covered_wallets) + " / " +
+        num(group.wallet_count) + " wallets included" +
+
+        (
+          group.holding?.checked_at
+            ? " · " + date(group.holding.checked_at)
+            : ""
+        )
+      )
+
+    );
+
+
+    if (
+
+      group.group_type === "shared_funder" &&
+
+      valid(group.group_key)
+
+    ) {
+
+      item.append(
+
+        el("p", "rm-muted", "Shared funding address"),
+
+        link(
+          "account",
+          group.group_key,
+          short(group.group_key) + " ↗"
+        )
+
+      );
+
+    }
+
+
+    if (group.group_type === "same_slot_buy") {
+
+      item.append(
+
+        el(
+          "p",
+          "rm-muted",
+          "Verified purchase slot: " +
+          String(group.group_key)
+        )
+
+      );
+
+    }
+
+
+    for (const member of list(group.holding?.members)) {
+
+      if (!valid(member.wallet)) continue;
+
+      const row = el("div", "rm-group-member");
+
+      const button = el(
+        "button",
+        "rm-wallet-button",
+        short(member.wallet)
+      );
+
+      button.type = "button";
+
+      button.title = member.wallet;
+
+      button.onclick = () => choose(member.wallet);
+
+
+      const holding = el(
+        "div",
+        "rm-group-holding",
+        groupPct(member.minimum_supply_pct)
+      );
+
+
+      if (
+
+        member.minimum_supply_pct != null &&
+
+        !member.included_in_total
+
+      ) {
+
+        holding.append(
+
+          el("small", "rm-muted", " · not included")
+
+        );
+
+      }
+
+
+      row.append(button, holding);
+
+      item.append(row);
+
+    }
+
+
+    const proofs = new Set();
+
+    for (const e of list(group.evidence)) {
+
+      for (const sig of [
+        e.signature,
+        e.signature_1,
+        e.signature_2
+      ]) {
+
+        if (signature(sig)) proofs.add(sig);
+
+      }
+
+    }
+
+
+    if (proofs.size) {
+
+      const proofRow = el("p", "rm-muted");
+
+      proofRow.append(
+        document.createTextNode("Transaction evidence: ")
+      );
+
+      [...proofs].slice(0, 8).forEach((sig, i) => {
+
+        proofRow.append(
+
+          link("tx", sig, "Tx " + (i + 1) + " ↗"),
+
+          document.createTextNode("  ")
+
+        );
+
+      });
+
+      item.append(proofRow);
+
+    }
+
+
+    card.append(item);
+
+  }
+
+
+  if (!list(g.groups).length) {
+
+    card.append(
+
+      el(
+        "p",
+        "rm-muted",
+        "No matching groups found in the sampled data."
+      )
+
+    );
+
+  }
+
+
+  card.append(
+
+    el(
+      "p",
+      "rm-muted",
+      "Shared funding and same-slot purchases are signals, not proof of bundling or common ownership."
+    )
+
+  );
+
+  return card;
+
+}
+
+
+function paintAiInsight() {
+
+  if (!aiView) return;
+
+  const { key, box } = aiView;
+
+  const state = aiCache.get(key);
+
+  const data = state?.data;
+
+  box.replaceChildren();
+
+
+  if (
+
+    typeof data?.analysis === "string" &&
+
+    data.analysis.trim()
+
+  ) {
+
+    box.append(
+      el("div", "rm-ai-text", data.analysis)
+    );
+
+    const when = data.generated_at
+
+      ? new Date(data.generated_at).toLocaleString("en-GB")
+
+      : "Time unavailable";
+
+
+    box.append(
+
+      el(
+        "div",
+        "rm-muted",
+        (
+          data.stale || state.loading
+            ? "Previous assessment · "
+            : "Generated · "
+        ) + when
+      )
+
+    );
+
+  }
+
+
+  if (state?.loading || !state) {
+
+    box.append(
+
+      el(
+        "p",
+        "rm-muted",
+        "Reviewing verified wallet evidence…"
+      )
+
+    );
+
+    return;
+
+  }
+
+
+  const messages = {
+
+    pending:
+      "Assessment is being generated…",
+
+    capacity:
+      "AI capacity busy. Checking again shortly.",
+
+    cooldown:
+      "New assessment will be available after the refresh interval.",
+
+    hourly_budget:
+      "Hourly AI capacity reached.",
+
+    daily_budget:
+      "Daily AI capacity reached.",
+
+    insufficient_evidence:
+      "Waiting for more verified wallet evidence.",
+
+    unavailable:
+      "AI assessment unavailable.",
+
+    denied:
+      "AI assessment is not available for your account.",
+
+    failed:
+      "AI assessment could not be generated."
+
+  };
+
+
+  if (messages[data?.status]) {
+
+    box.append(
+      el("p", "rm-muted", messages[data.status])
+    );
+
+  }
+
+
+  if (
+
+    ["pending", "capacity", "failed", "unavailable"]
+      .includes(data?.status)
+
+  ) {
+
+    const retry = el(
+      "button",
+      "rm-button",
+      "Check again"
+    );
+
+    retry.type = "button";
+
+    retry.onclick = () => {
+
+      const view = aiView;
+
+      if (view?.key === key) {
+        void loadAiInsight(view);
+      }
+
+    };
+
+    box.append(retry);
+
+  }
+
+}
+
+
+function scheduleAiInsight(delay = 600) {
+
+  clearTimeout(aiTimer);
+
+  const view = aiView;
+
+  if (!view) return;
+
+  aiTimer = setTimeout(() => {
+
+    if (
+
+      active &&
+
+      allowed() &&
+
+      aiView === view &&
+
+      view.box.isConnected
+
+    ) {
+
+      void loadAiInsight(view);
+
+    }
+
+  }, delay);
+
+}
+
+
+async function loadAiInsight(view) {
+
+  if (
+
+    !active ||
+
+    !allowed() ||
+
+    aiView !== view ||
+
+    !valid(view.mint) ||
+
+    !valid(view.wallet)
+
+  ) return;
+
+
+  const old = aiCache.get(view.key);
+
+  if (old?.loading) return;
+
+  const epoch = aiEpoch;
+
+  const attempts = old?.reportAt === loadedAt
+
+    ? (old.attempts || 0) + 1
+
+    : 1;
+
+  const reportAt = loadedAt;
+
+
+  aiCache.set(view.key, {
+
+    loading: true,
+
+    data: old?.data,
+
+    reportAt,
+
+    attempts
+
+  });
+
+  paintAiInsight();
+
+
+  let data;
+
+  try {
+
+    const headers = new Headers(
+
+      await window.RI_PREMIUM.getHeaders()
+
+    );
+
+    if (epoch !== aiEpoch || !allowed()) return;
+
+    headers.set("Content-Type", "application/json");
+
+
+    const response = await fetch(
+
+      API + "/api/rug-memory/insight",
+
+      {
+
+        method: "POST",
+
+        headers,
+
+        cache: "no-store",
+
+        body: JSON.stringify({
+
+          ca: view.mint,
+
+          wallet: view.wallet
+
+        })
+
+      }
+
+    );
+
+
+    const received = await response.json();
+
+
+    if (response.status === 403) {
+
+      data = { status: "denied" };
+
+    } else if (
+
+      received?.mint === view.mint &&
+
+      received?.wallet === view.wallet
+
+    ) {
+
+      data = received;
+
+    } else {
+
+      data = { status: "unavailable" };
+
+    }
+
+  } catch {
+
+    data = { status: "unavailable" };
+
+  }
+
+
+  if (epoch !== aiEpoch) return;
+
+
+  const retryable =
+
+    ["pending", "capacity"].includes(data.status);
+
+
+  aiCache.set(view.key, {
+
+    loading: false,
+
+    data,
+
+    reportAt,
+
+    attempts,
+
+    expires: Date.now() +
+      (retryable ? 15000 : 120000)
+
+  });
+
+
+  if (aiCache.size > 80) {
+
+    aiCache.delete(aiCache.keys().next().value);
+
+  }
+
+
+  if (aiView?.key === view.key && active) {
+
+    paintAiInsight();
+
+    if (retryable && attempts < 4) {
+
+      scheduleAiInsight(15000);
+
+    }
+
+  }
+
+}
+
+
+function walletIntelligence() {
+
+  const card = el(
+    "section",
+    "rm-card rm-ai-card"
+  );
+
+  card.append(
+
+    el("h4", "", "RII Wallet Intelligence"),
+
+    el(
+      "div",
+      "rm-muted",
+      role(focus) + " · " + short(focus)
+    )
+
+  );
+
+
+  if (!valid(focus)) {
+
+    card.append(
+
+      el("p", "rm-muted", "Select a wallet.")
+
+    );
+
+    aiView = null;
+
+    return card;
+
+  }
+
+
+  const box = el("div");
+
+  box.setAttribute("aria-live", "polite");
+
+
+  const key = mint + ":" + focus;
+
+
+  aiView = {
+
+    key,
+
+    mint,
+
+    wallet: focus,
+
+    box
+
+  };
+
+
+  card.append(box);
+
+  paintAiInsight();
+
+
+  const state = aiCache.get(key);
+
+
+  if (
+
+    !state?.loading &&
+
+    (
+
+      !state ||
+
+      state.reportAt !== loadedAt ||
+
+      (state.expires || 0) <= Date.now()
+
+    )
+
+  ) {
+
+    scheduleAiInsight();
+
+  } else if (
+
+    ["pending", "capacity"].includes(state?.data?.status) &&
+
+    state.attempts < 4
+
+  ) {
+
+    scheduleAiInsight(
+
+      Math.max(600, state.expires - Date.now())
+
+    );
+
+  }
+
+
+  card.append(
+
+    el(
+      "div",
+      "rm-muted",
+      "AI interpretation of recorded evidence. Not proof of ownership or wrongdoing."
+    )
+
+  );
+
+  return card;
+
+}
+
+
+function render() {
 
     if (!root || !active || !report) return;
 
@@ -1335,22 +2154,43 @@ const coverage = el(
 
     const layout = el("div", "rm-layout");
 
-    layout.append(graph(), history());
+const detailStack = el("div", "rm-detail-stack");
 
-    root.replaceChildren(
-      header(),
-      metrics,
-      coverage,
-      layout,
-      walletTable(),
-      risks()
-    );
+detailStack.append(
+  history(),
+  walletIntelligence()
+);
+
+layout.append(
+  graph(),
+  detailStack
+);
+
+root.replaceChildren(
+  header(),
+  metrics,
+  coverage,
+  layout,
+  groupPanel(),
+  walletTable(),
+  risks()
+);
   }
 
 
-  function clear() {
+function clear() {
 
-    request?.abort();
+  clearTimeout(aiTimer);
+
+  aiTimer = null;
+
+  aiEpoch++;
+
+  aiCache.clear();
+
+  aiView = null;
+
+  request?.abort();
 
     request = null;
     report = null;
@@ -1521,22 +2361,34 @@ const coverage = el(
 
       active = visible === true;
 
-      if (!active) {
+if (!active) {
 
-        request?.abort();
-        request = null;
+  clearTimeout(aiTimer);
 
-        return;
-      }
+  aiTimer = null;
 
-      if (changed || opened) {
+  request?.abort();
 
-        if (report && Date.now() - loadedAt > 60000) {
-          void load();
-        } else {
-          sync();
-        }
-      }
+  request = null;
+
+  return;
+}
+
+if (changed || opened) {
+
+  if (report && Date.now() - loadedAt > 60000) {
+
+    void load();
+
+  } else {
+
+    sync();
+
+    if (report && allowed()) render();
+
+  }
+
+}
     }
   };
 
