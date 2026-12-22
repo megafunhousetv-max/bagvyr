@@ -919,14 +919,15 @@
         el(
           "p",
           "",
-          "Verified bought tokens: " + num(w.verified_bought_tokens)
+"Verified bought tokens: " +
+verifiedCount(w, w.verified_bought_tokens)
         ),
 
         el(
           "p",
           "",
-          "Other bought tokens with recorded risk signals: " +
-          num(w.other_bought_tokens_with_risk_signals)
+"Other bought tokens with recorded risk signals: " +
+verifiedCount(w, w.other_bought_tokens_with_risk_signals)
         )
       );
 
@@ -1047,7 +1048,76 @@
   }
 
 
-  function walletTable() {
+function scanStatusCell(w) {
+  const cell = el("td");
+  const status = w.job_status;
+  const incremental = w.scan_mode === "incremental";
+  const finished = w.backfill_finished === true;
+  const capped = w.backfill_capped === true;
+  const exhausted = w.history_exhausted === true;
+
+  let label = "Unknown";
+  let color = "#a9bfb5";
+
+  if (status === "complete") {
+    if (finished && capped) {
+      label = "Sample complete";
+      color = "#80e7bf";
+    } else if (finished && exhausted) {
+      label = "History scanned";
+      color = "#80e7bf";
+    } else {
+      label = "Coverage unknown";
+    }
+  } else if (status === "running") {
+    label = incremental ? "Updating" : "Scanning";
+    color = "#80c9f3";
+  } else if (status === "queued") {
+    label = w.last_error
+      ? "Retry queued"
+      : incremental ? "Update queued" : "Queued";
+    color = "#e7b65b";
+  } else if (status === "failed") {
+    label = incremental ? "Update retry" : "Scan failed";
+    color = "#f3a5a5";
+  } else if (status === "not_queued") {
+    label = list(w.roles).some(r =>
+      [
+        "launch_user",
+        "holder_observed",
+        "early_buyer_observed"
+      ].includes(r)
+    ) ? "Awaiting capacity" : "Not scheduled";
+  }
+
+  const badge = el("span", "", label);
+
+  badge.style.color = color;
+  badge.style.fontWeight = "600";
+
+  badge.title = [
+    finished && capped
+      ? "Bounded history processed; older transactions may be missing."
+      : finished && exhausted
+        ? "Available provider history processed; not lifetime coverage."
+        : "Historical scan is not confirmed complete.",
+    w.last_error
+      ? "Last error: " + String(w.last_error)
+      : ""
+  ].filter(Boolean).join(" ");
+
+  cell.append(badge);
+
+  return cell;
+}
+
+function verifiedCount(w, value) {
+  return value === 0 && w.backfill_finished !== true
+    ? "—"
+    : num(value);
+}
+
+function walletTable() {
 
     const card = el("section", "rm-card");
 
@@ -1124,21 +1194,20 @@
         el(
           "td",
           "",
-          num(w.verified_buys_current_token) +
-          " / " +
-          num(w.verified_sells_current_token)
-        ),
+verifiedCount(w, w.verified_buys_current_token) +
+" / " +
+verifiedCount(w, w.verified_sells_current_token)
+),
 
-        el("td", "", num(w.verified_bought_tokens)),
+el("td", "", verifiedCount(w, w.verified_bought_tokens)),
+el(
+  "td",
+  w.other_bought_tokens_with_risk_signals > 0
+    ? "rm-warn" : "",
+  verifiedCount(w, w.other_bought_tokens_with_risk_signals)
+),
 
-        el(
-          "td",
-          w.other_bought_tokens_with_risk_signals > 0
-            ? "rm-warn" : "",
-          num(w.other_bought_tokens_with_risk_signals)
-        ),
-
-        el("td", "", words(w.job_status))
+scanStatusCell(w)
       );
 
       tbody.append(tr);
@@ -1153,7 +1222,7 @@
       el(
         "div",
         "rm-muted",
-"Supply percentages are minimum observed holdings at the saved snapshot. — means unavailable. Trade counts relate to verified transactions in Rug Memory, not lifetime wallet activity."
+        "Supply percentages are minimum observed holdings at the saved snapshot. — means unavailable. — means no verified count yet for an unfinished scan. Counts reflect Rug Memory data, not lifetime wallet activity."
       )
     );
 
@@ -1258,11 +1327,11 @@
       metrics.append(m);
     }
 
-    const coverage = el(
-      "div",
-      "rm-muted",
-      `${num(c.listed_wallets)} wallets listed · ${num(c.completed_backfill_wallets)} historical scans completed · ${num(c.market_sources)} market sources. Sampled coverage; links do not establish common ownership or wrongdoing.`
-    );
+const coverage = el(
+  "div",
+  "rm-muted",
+  `${num(c.listed_wallets)} wallets listed · ${num(c.completed_backfill_wallets)} available histories scanned · ${num(c.bounded_backfill_wallets)} bounded scans completed · ${num(c.market_sources)} market sources. Sampled coverage; links do not establish common ownership or wrongdoing.`
+);
 
     const layout = el("div", "rm-layout");
 
