@@ -6,6 +6,7 @@
     ["distribution", "Distribution"],
     ["holders", "Top holders"],
     ["insiders", "Linked wallets"],
+    ["rug_memory", "Rug Memory"],
     ["bundlers", "Bundler wallets"],
     ["kol", "KOL Holdings"],
     ["creator", "Creator & history"]
@@ -151,7 +152,12 @@
           <div class="rsa-table"><table><thead><tr><th>Network</th><th>Type</th><th>Accounts</th><th>Token holdings</th><th>Share of supply</th></tr></thead><tbody data-networks></tbody></table></div>
           <small>Transfer connections do not confirm insider ownership. Networks may overlap.</small>
         </div>
+        <div data-wallet-panel="rug_memory" hidden>
+          <div data-rug-memory-root></div>
+        </div>
+
         <div data-wallet-panel="kol" hidden>
+          <div class="rsa-kol-head">        <div data-wallet-panel="kol" hidden>
           <div class="rsa-kol-head">
             <h3>KOL Holdings</h3>
             <strong data-kol-share hidden></strong>
@@ -336,7 +342,15 @@
       all("#riScannerAnalysis > section").forEach(section => hide(section, section.id !== `rsa-${active}`));
       all("[data-view]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.view === active)));
       controls.forEach(button => button.setAttribute("aria-expanded", String(button.dataset.tool === tool)));
-      if (active === "wallets") selectWallet(wallet);
+      if (active === "wallets") {
+        selectWallet(wallet);
+      } else {
+        window.RI_RUG_MEMORY?.mount(
+          find("[data-rug-memory-root]"),
+          contract,
+          false
+        );
+      }
     }
 
     let kolRequest;
@@ -465,6 +479,13 @@
       if (wallet === "kol") void loadKol();
       all("[data-wallet]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.wallet === wallet)));
       all("[data-wallet-panel]").forEach(section => hide(section, section.dataset.walletPanel !== wallet));
+
+      window.RI_RUG_MEMORY?.mount(
+        find("[data-rug-memory-root]"),
+        contract,
+        active === "wallets" && wallet === "rug_memory"
+      );
+
       const native = wallet === "bundlers" ? bundler : wallet === "creator" ? creator : null;
       hide(details, !native);
       for (const item of details.querySelectorAll(":scope > details")) {
