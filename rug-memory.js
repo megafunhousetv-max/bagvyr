@@ -184,6 +184,27 @@
       margin-top:4px;
     }
 
+    .rm-root .rm-holding {
+      color:#80e7bf;
+      font-weight:700;
+      font-variant-numeric:tabular-nums;
+      white-space:nowrap;
+    }
+
+    .rm-root .rm-node small.rm-holding {
+      color:#80e7bf;
+      font-weight:700;
+      margin-top:3px;
+    }
+
+    .rm-root .rm-holding-detail {
+      border:1px solid #24463b;
+      border-radius:8px;
+      padding:10px;
+      margin:10px 0;
+      background:#102b22;
+    }
+
     .rm-root .rm-node.rm-center {
       width:32%;
       border:2px solid #35efb6;
@@ -221,7 +242,7 @@
     .rm-root .rm-table table {
       border-collapse:collapse;
       width:100%;
-      min-width:560px;
+          min-width:680px;
       font-size:12px;
     }
 
@@ -357,6 +378,166 @@
 
   const wallets = () =>
     list(report?.wallets).filter(w => valid(w.address));
+
+
+  function holdingLabel(raw, supply) {
+
+    const format = (value, places) => {
+
+      const digits =
+        String(value).padStart(places + 1, "0");
+
+      return digits.slice(0, -places) +
+        "." +
+        digits.slice(-places);
+
+    };
+
+    const cents = raw * 10000n / supply;
+
+    if (cents > 0n) {
+      return "≥ " + format(cents, 2) + "%";
+    }
+
+    const small = raw * 10000000000n / supply;
+
+    return small > 0n
+      ? "≥ " + format(small, 8).replace(/0+$/, "") + "%"
+      : "> 0%";
+
+  }
+
+
+  function holdingInfo(w) {
+
+    const h = w?.holding_snapshot;
+
+    if (
+
+      h?.source !== "solana_rpc_finalized" ||
+
+      h.coverage !== "verified_token_accounts_only" ||
+
+      typeof h.amount_raw !== "string" ||
+
+      typeof h.supply_raw !== "string" ||
+
+      !/^\d{1,20}$/.test(h.amount_raw) ||
+
+      !/^\d{1,20}$/.test(h.supply_raw) ||
+
+      !Number.isSafeInteger(h.slot) ||
+
+      h.slot < 0
+
+    ) return null;
+
+    const raw = BigInt(h.amount_raw);
+
+    const supply = BigInt(h.supply_raw);
+
+    const checked = new Date(h.checked_at || "");
+
+    const accounts = list(h.token_accounts);
+
+    if (
+
+      raw <= 0n ||
+
+      supply < raw ||
+
+      !Number.isFinite(checked.getTime()) ||
+
+      !accounts.length ||
+
+      accounts.length > 2 ||
+
+      accounts.some(a => !valid(a)) ||
+
+      new Set(accounts).size !== accounts.length
+
+    ) return null;
+
+    return {
+
+      raw,
+
+      supply,
+
+      slot: h.slot,
+
+      accounts,
+
+      label: holdingLabel(raw, supply),
+
+      checkedAt: checked.toLocaleString("en-GB")
+
+    };
+
+  }
+
+
+  function displayedHolding(addresses) {
+
+    const unique =
+      [...new Set(addresses)].filter(valid);
+
+    const known = unique
+
+      .map(address => holdingInfo(
+        wallets().find(w => w.address === address)
+      ))
+
+      .filter(Boolean);
+
+    if (!known.length) {
+      return "Verified supply holding unavailable.";
+    }
+
+    const latest = known.reduce(
+      (a, b) => b.slot > a.slot ? b : a
+    );
+
+    const usedAccounts = new Set();
+
+    let amount = 0n;
+    let covered = 0;
+
+    for (const h of known) {
+
+      if (
+
+        h.slot !== latest.slot ||
+
+        h.supply !== latest.supply ||
+
+        h.accounts.some(a => usedAccounts.has(a))
+
+      ) continue;
+
+      h.accounts.forEach(
+        a => usedAccounts.add(a)
+      );
+
+      amount += h.raw;
+
+      covered++;
+
+    }
+
+    if (amount > latest.supply) {
+      return "Combined supply holding unavailable.";
+    }
+
+    return "Displayed wallets: " +
+
+      holdingLabel(amount, latest.supply) +
+
+      " of supply · " + covered + "/" +
+
+      unique.length + " wallets at the same slot.";
+
+  }
 
   const links = () =>
     list(report?.links).filter(l =>
@@ -528,18 +709,38 @@
       b.type = "button";
       b.style.left = x + "%";
       b.style.top = y + "%";
-      b.title = address;
+      const h = holdingInfo(
+        wallets().find(w => w.address === address)
+      );
+
+      b.title = address + (
+        h ? " · " + h.label + " · " + h.checkedAt : ""
+      );
 
       b.setAttribute(
         "aria-label",
-        role(address) + " " + address
+        role(address) + " " + address +
+        (
+          h
+            ? " · minimum supply holding " + h.label
+            : ""
+        )
       );
 
       b.setAttribute("aria-pressed", String(center));
 
       b.append(
+
         el("strong", "", role(address)),
-        el("small", "", short(address))
+
+        el("small", "", short(address)),
+
+        el(
+          "small",
+          h ? "rm-holding" : "",
+          h?.label || "Holding n/a"
+        )
+
       );
 
       b.onclick = () => choose(address);
@@ -596,6 +797,26 @@
 
     card.append(stage);
 
+    const aggregate = el(
+
+      "div",
+
+      "rm-muted",
+
+      displayedHolding([
+
+        focus,
+
+        ...neighbors.map(([address]) => address)
+
+      ])
+
+    );
+
+    aggregate.style.marginTop = "8px";
+
+    card.append(aggregate);
+
     const key = el("div", "rm-legend");
 
     for (const [label, color] of legend) {
@@ -643,6 +864,44 @@
       el("div", "rm-muted", focus),
       link("account", focus, "View on Solscan ↗")
     );
+
+    const h = holdingInfo(w);
+
+    const holding = el(
+      "div",
+      "rm-holding-detail"
+    );
+
+    holding.append(
+
+      el(
+        "div",
+        "rm-muted",
+        "Verified supply holding"
+      ),
+
+      el(
+        "strong",
+        h ? "rm-holding" : "",
+        h?.label || "Unavailable"
+      ),
+
+      el(
+
+        "div",
+
+        "rm-muted",
+
+        h
+          ? "At snapshot " + h.checkedAt +
+            " · Verified accounts only; actual holding may be higher."
+          : "No verified holding snapshot recorded."
+
+      )
+
+    );
+
+    card.append(holding);
 
     if (!w) {
 
@@ -800,6 +1059,7 @@
 
     for (const title of [
       "Wallet / role",
+      "Min. supply %",
       "Buys / sells",
       "Bought tokens",
       "Other tokens with risk signals",
@@ -840,6 +1100,26 @@
       first.append(b);
       tr.append(first);
 
+      const h = holdingInfo(w);
+
+      const supplyCell = el(
+
+        "td",
+
+        h ? "rm-holding" : "rm-muted",
+
+        h?.label || "—"
+
+      );
+
+      supplyCell.title = h
+
+        ? "Verified accounts at " + h.checkedAt
+
+        : "Holding not verified";
+
+      tr.append(supplyCell);
+
       tr.append(
         el(
           "td",
@@ -873,7 +1153,7 @@
       el(
         "div",
         "rm-muted",
-        "Trade counts relate to verified transactions in Rug Memory, not lifetime wallet activity."
+"Supply percentages are minimum observed holdings at the saved snapshot. — means unavailable. Trade counts relate to verified transactions in Rug Memory, not lifetime wallet activity."
       )
     );
 
