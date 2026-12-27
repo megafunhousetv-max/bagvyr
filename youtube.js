@@ -116,7 +116,7 @@
 <div class="yt-grid">
   <article class="yt-card">
     <div class="yt-row">
-      <h2>Shorts performance</h2>
+<h2 id="ytChartTitle">Shorts performance</h2>
       <select id="ytSeries" aria-label="Chart metric">
         <option value="views">Views</option>
         <option value="engagedViews">Engaged views</option>
@@ -135,7 +135,7 @@
       <div id="ytQueue"></div>
     </article>
     <article class="yt-card yt-top">
-      <h2>Top Short</h2>
+<h2 id="ytTopTitle">Top Short</h2>
       <div id="ytTop"></div>
     </article>
   </div>
@@ -285,8 +285,16 @@
       ? `<small>${escape(data.date)} · Europe/Bratislava</small>${slots}`
       : empty('No publishing data loaded.');
 
-    const best = (data?.videos ?? []).filter(v => v.isShort && v.period?.views > 0)
-      .sort((a, b) => b.period.views - a.period.views)[0];
+    $('ytChartTitle').textContent =
+      data?.scope === 'channel' ? 'Channel performance' : 'Shorts performance';
+
+    const ranked = (data?.videos ?? [])
+      .filter(v => v.period?.views > 0)
+      .sort((a, b) => b.period.views - a.period.views);
+
+    const topShort = ranked.find(v => v.isShort);
+    const best = topShort ?? ranked[0];
+    $('ytTopTitle').textContent = topShort ? 'Top Short' : 'Top video';
 
     $('ytTop').innerHTML = best
       ? `<button class="yt-video yt-plain" type="button" data-video="${escape(best.id)}">
@@ -341,9 +349,11 @@
       if (current !== generation) return;
       data = result;
       render();
-      $('ytMessage').textContent = result.analyticsAvailable
-        ? 'Analytics reports may arrive with a delay.'
-        : 'Some Analytics reports are unavailable.';
+      $('ytMessage').textContent = result.scope === 'channel'
+        ? 'Overview: all channel videos. A separate Shorts report is unavailable for this period.'
+        : result.analyticsAvailable
+          ? 'Analytics reports may arrive with a delay.'
+          : 'Some Analytics reports are unavailable.';
     } catch (error) {
       if (current === generation) $('ytMessage').textContent = error.message;
     } finally {
