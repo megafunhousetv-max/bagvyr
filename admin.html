@@ -3768,6 +3768,19 @@ aria-controls="premiumSection"
   <span>Fomo</span>
 </button>
 
+<button
+  type="button"
+  class="admin-nav-button"
+  data-admin-section="youtube"
+  aria-controls="youtubeSection"
+>
+  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="14" rx="3"></rect>
+    <path d="m10 9 5 3-5 3Z"></path>
+  </svg>
+  <span>YouTube</span>
+</button>
+
   </nav>
 
   <div class="ri-sidebar-footer">
@@ -3938,7 +3951,11 @@ aria-controls="premiumSection"
 </section>
 
 <section
-  id="supportSection"
+  id="youtubeSection"
+  class="admin-section"
+  aria-label="YouTube analytics"
+  hidden
+></section>
   class="admin-section"
   aria-label="Support"
   hidden
@@ -4705,6 +4722,7 @@ const adminSections = {
   telegram: $("telegramSection"),
   rii: $("riiSection"),
   fomo: $("fomoSection"),
+  youtube: $("youtubeSection"),
   support: $("supportSection"),
   users: $("usersSection"),
   premium: $("premiumSection"),
@@ -4724,6 +4742,7 @@ const adminTitles = {
   telegram: "Telegram",
   rii: "RII Studio",
   fomo: "Fomo",
+  youtube: "YouTube",
   support: "Support",
   users: "Users",
   premium: "Premium",
@@ -7836,6 +7855,7 @@ const fields = {
 </script>
 
 <script src="fomo.js?v=1"></script>
+<script src="youtube.js?v=1" defer></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
 <script>
