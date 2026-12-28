@@ -297,6 +297,28 @@
     if(s.has_more_counterparties)report.append(el("p","Showing the first "+s.listed_counterparties+" counterparties; summary includes all stored verified evidence.","muted"));
     report.append(el("p","Only stored, verified direct SOL transfers of at least 0.01 SOL. This is not a complete wallet balance or transaction history. Confirmed bundle count: unknown. A connection is not proof of common ownership or wrongdoing.","muted"));
   }
+  function renderTwoHop(data) {
+    report.hidden=false;report.replaceChildren(el("h3","Two-hop funding paths"));
+    report.append(el("p","Uses only stored, verified SOL transfers. No new scan or provider request is started.","muted"));
+    if(data.status==="root_budget_exceeded") {
+      report.append(el("p","This address exceeds the safe report budget (200 links or 5,000 evidence rows). No two-hop paths were evaluated. Use the direct funding report for available evidence."));return;
+    }
+    if(data.status!=="sampled"||!Array.isArray(data.paths)||!Array.isArray(data.intermediates))throw new Error("INVALID_DATABASE_RESPONSE");
+    const cards=el("div",undefined,"rm-admin-metrics");
+    cards.append(summaryCard("Direct recipients observed",data.first_hop_wallets),summaryCard("Intermediates reviewed",data.expanded_intermediates+" / "+data.sampled_first_hop),summaryCard("Two-hop paths found",data.listed_paths),summaryCard("Unique destinations",data.unique_destinations));
+    report.append(cards);
+    if(data.skipped_intermediates>0)report.append(el("p",data.skipped_intermediates+" intermediary address(es) skipped due to coverage or report budget.","muted"));
+    if(data.paths.length) {
+      const rows=data.paths.slice(0,30).map((p,i)=>{
+        const route=el("div",undefined,"rm-admin-proofs"); route.append(el("strong","Path "+(i+1)),addressLink(data.wallet),el("span","↓"),addressLink(p.intermediate),el("span","↓"),addressLink(p.destination));
+        const proof=(t)=>{const box=el("div",undefined,"rm-admin-proofs"); box.append(el("strong",exact(t?.amount_sol)),el("span",date(t?.observed_at)),addressLink(t?.signature,true));return box;};
+        const gap=typeof p.gap_seconds==="number"&&Number.isFinite(p.gap_seconds)&&p.gap_seconds>0?Math.round(p.gap_seconds).toLocaleString("en-US")+" s":"—";
+        return [route,proof(p.first_transfer),proof(p.second_transfer),gap];
+      });
+      report.append(table(["Observed address path","First transfer","Later transfer","Time gap"],rows));
+    } else report.append(el("p","No chronological two-hop paths found in the reviewed sample."));
+    report.append(el("p","Coverage: up to 3 direct recipients by recorded outgoing SOL, 10 counterparties per eligible intermediary, and 3 saved transaction samples per pair. This is not exhaustive. Chronological transfers do not establish that the same funds moved, common ownership, wrongdoing, or a confirmed bundle.","muted"));
+  }
   async function run(action,reveal=false) {
     if (busy || panel.hidden || $("dashboard")?.hidden) return;
     const value=wallet.value.trim();
@@ -337,6 +359,7 @@
         if(reveal)scan.scrollIntoView({block:"start"});
         void loadHistory(historyPage);
       }
+      else if(action==="two_hop"){renderTwoHop(payload);notice.textContent="Two-hop report loaded.";report.scrollIntoView({block:"start"});}
       else {renderReport(payload);notice.textContent="Funding evidence loaded.";if(reveal)report.scrollIntoView({block:"start"});}
     }catch(error){
       if(generation===myGen)notice.textContent=error.name==="AbortError"?"Request timed out. Check progress before trying again.":messages[error.message]||"Request failed. Please try again.";
@@ -349,6 +372,7 @@
   form.addEventListener("submit",event=>{event.preventDefault();if(form.reportValidity())void run("request");});
   $("rmAdminStatus").addEventListener("click",()=>void run("status"));
   $("rmAdminFunding").addEventListener("click",()=>void run("report"));
+  $("rmAdminTwoHop")?.addEventListener("click",()=>void run("two_hop"));
   controlToggle.addEventListener("click",()=>{if(controlEnabled!==null)void loadControl(!controlEnabled);});
   controlRefresh.addEventListener("click",()=>void loadControl());
   historyPrev.addEventListener("click",()=>void loadHistory(historyPage-1));
