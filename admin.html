@@ -3848,18 +3848,46 @@ aria-controls="premiumSection"
     #rugMemoryAdminSection .rm-admin-history-row-actions {display:flex;flex-wrap:wrap;gap:6px;min-width:145px}
     #rugMemoryAdminSection .rm-admin-history-row-actions button,#rugMemoryAdminSection .rm-admin-history-pager button,#rugMemoryAdminSection .rm-admin-history-head button {width:auto;padding:8px 12px;font-size:12px;margin:0}
     #rugMemoryAdminSection .rm-admin-history-pager {margin-top:10px}
+    #rugMemoryAdminSection .rm-admin-form-card {padding:20px;border:1px solid #26473c;border-radius:14px;background:linear-gradient(145deg,#10251c,#0c1713);margin:18px 0}
+    #rugMemoryAdminSection .rm-admin-policy {display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:20px;padding:12px;background:#0a1812;border:1px solid #26473c;border-radius:10px;color:#b1ccbd;font-size:13px}
+    #rugMemoryAdminSection .rm-admin-policy strong {color:#81e7ba}
+    #rugMemoryAdminSection .rm-admin-form-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+    #rugMemoryAdminSection .rm-admin-field {min-width:0;display:grid;align-content:start;gap:6px}
+    #rugMemoryAdminSection .rm-admin-field label {margin:0}
+    #rugMemoryAdminSection .rm-admin-field input,#rugMemoryAdminSection .rm-admin-field select {margin:0;min-height:44px;background:#0a1510;border:1px solid #355448;border-radius:8px;color:#edf8f1;padding:10px 12px}
+    #rugMemoryAdminSection .rm-admin-actions button {width:auto;flex:0 1 auto;margin:0}
+    #rugMemoryAdminSection .rm-admin-actions .primary {flex:1 1 200px}
+    #rugMemoryAdminSection .rm-admin-progress {display:block;width:100%;height:12px;border:0;border-radius:12px;overflow:hidden;background:#223a2d;accent-color:#69e8ad}
+    #rugMemoryAdminSection .rm-admin-progress::-webkit-progress-bar {background:#223a2d;border-radius:12px}
+    #rugMemoryAdminSection .rm-admin-progress::-webkit-progress-value {background:linear-gradient(90deg,#2cbd8a,#82efaf);border-radius:12px}
+    #rugMemoryAdminSection .rm-admin-progress::-moz-progress-bar {background:#69e8ad;border-radius:12px}
+    #rugMemoryAdminSection .rm-admin-progress-detail {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+    #rugMemoryAdminSection #rmAdminScan {background:linear-gradient(135deg,#10251c,#0b1711)}
+    #rugMemoryAdminSection #rmAdminHistory tr:hover td {background:#11271d}
+    @media(max-width:600px){#rugMemoryAdminSection .rm-admin-form-card{padding:14px}#rugMemoryAdminSection .rm-admin-actions button{flex:1 1 100%}#rugMemoryAdminSection .rm-admin-metrics{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
   </style>
   <h2>Rug Memory · Deep Scan</h2>
   <p class="muted">Prioritize a public Solana wallet for deeper historical coverage. Up to two priority scans can run at once. Labels are private and unverified.</p>
-  <form id="rmAdminForm">
-    <label for="rmAdminWallet">Solana wallet address</label>
-    <input id="rmAdminWallet" required maxlength="44" minlength="32" autocomplete="off" spellcheck="false" placeholder="Wallet address">
-    <label for="rmAdminLabel">Admin label (optional)</label>
-    <input id="rmAdminLabel" maxlength="80" autocomplete="off" placeholder="Research label">
-    <label for="rmAdminProfile">Public profile URL (optional, unverified)</label>
-    <input id="rmAdminProfile" type="url" maxlength="500" placeholder="https://..." autocomplete="off">
-    <label for="rmAdminRows">Additional history rows per provider</label>
-    <select id="rmAdminRows"><option value="10">10 · small test</option><option value="100">100</option><option value="250" selected>250</option><option value="500">500 · maximum per request</option></select>
+  <form id="rmAdminForm" class="rm-admin-form-card">
+    <div class="rm-admin-policy"><strong>Alchemy · Primary</strong><span>→</span><span>Helius · Backup if needed</span></div>
+    <div class="rm-admin-form-grid">
+      <div class="rm-admin-field">
+        <label for="rmAdminWallet">Solana wallet address</label>
+        <input id="rmAdminWallet" required maxlength="44" minlength="32" autocomplete="off" spellcheck="false" placeholder="Wallet address">
+      </div>
+      <div class="rm-admin-field">
+        <label for="rmAdminLabel">Admin label (optional)</label>
+        <input id="rmAdminLabel" maxlength="80" autocomplete="off" placeholder="Research label">
+      </div>
+      <div class="rm-admin-field">
+        <label for="rmAdminProfile">Public profile URL (optional, unverified)</label>
+        <input id="rmAdminProfile" type="url" maxlength="500" placeholder="https://..." autocomplete="off">
+      </div>
+      <div class="rm-admin-field">
+        <label for="rmAdminRows">Additional history rows</label>
+        <select id="rmAdminRows"><option value="10">10 · small test</option><option value="100">100</option><option value="250" selected>250</option><option value="500">500 · maximum per request</option></select>
+      </div>
+    </div>
     <div class="rm-admin-actions">
       <button class="primary" type="submit">Start priority scan</button>
       <button id="rmAdminStatus" type="button">Check progress</button>
@@ -7927,7 +7955,7 @@ const fields = {
 })();
 </script>
 
-<script src="admin-rugmemory.js?v=2" defer></script>
+<script src="admin-rugmemory.js?v=3" defer></script>
 <script src="fomo.js?v=1"></script>
 <script src="youtube.js?v=2" defer></script>
 <script src="AI.js?v=7" defer></script>
