@@ -3848,6 +3848,14 @@ aria-controls="premiumSection"
     #rugMemoryAdminSection .rm-admin-history-row-actions {display:flex;flex-wrap:wrap;gap:6px;min-width:145px}
     #rugMemoryAdminSection .rm-admin-history-row-actions button,#rugMemoryAdminSection .rm-admin-history-pager button,#rugMemoryAdminSection .rm-admin-history-head button {width:auto;padding:8px 12px;font-size:12px;margin:0}
     #rugMemoryAdminSection .rm-admin-history-pager {margin-top:10px}
+    #rugMemoryAdminSection .rm-admin-control-card {padding:20px;border:1px solid #2d5140;border-radius:14px;background:linear-gradient(140deg,#10251c,#0b1711);margin:18px 0}
+    #rugMemoryAdminSection .rm-admin-control-card h3 {margin:0}
+    #rugMemoryAdminSection .rm-admin-control-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    #rugMemoryAdminSection .rm-admin-control-actions button {width:auto;margin:0;padding:10px 16px}
+    #rugMemoryAdminSection .rm-admin-control-pause {border-color:#80652d;color:#f0d48a;background:#342a19}
+    #rugMemoryAdminSection .rm-admin-control-card .rm-admin-metrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+    #rugMemoryAdminSection .rm-admin-control-card .rm-admin-metric:first-child strong,#rugMemoryAdminSection .rm-admin-control-card .rm-admin-metric:nth-child(2) strong {color:#81e7ba}
+    #rugMemoryAdminSection .rm-admin-control-card .muted {font-size:13px;line-height:1.55}
     #rugMemoryAdminSection .rm-admin-form-card {padding:20px;border:1px solid #26473c;border-radius:14px;background:linear-gradient(145deg,#10251c,#0c1713);margin:18px 0}
     #rugMemoryAdminSection .rm-admin-policy {display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:20px;padding:12px;background:#0a1812;border:1px solid #26473c;border-radius:10px;color:#b1ccbd;font-size:13px}
     #rugMemoryAdminSection .rm-admin-policy strong {color:#81e7ba}
@@ -3868,6 +3876,19 @@ aria-controls="premiumSection"
   </style>
   <h2>Rug Memory · Deep Scan</h2>
   <p class="muted">Prioritize a public Solana wallet for deeper historical coverage. Up to two priority scans can run at once. Labels are private and unverified.</p>
+  <div class="rm-admin-control-card" aria-label="Automatic scans">
+    <div class="rm-admin-history-head">
+      <h3>Automatic scanning</h3>
+      <span id="rmAdminBackgroundState" class="rm-admin-history-state rm-admin-history-unknown" aria-live="polite">Status unavailable</span>
+    </div>
+    <div id="rmAdminBackgroundMetrics" class="rm-admin-metrics" aria-live="polite"></div>
+    <div class="rm-admin-control-actions">
+      <button id="rmAdminBackgroundToggle" type="button" disabled>Automatic scans</button>
+      <button id="rmAdminBackgroundRefresh" type="button">Refresh status</button>
+    </div>
+    <p id="rmAdminBackgroundNotice" role="status" aria-live="polite" class="muted"></p>
+    <p class="muted">Pausing stops new automatic wallet and market jobs. Queued work is retained; in-flight work may finish. Manual priority scans and token analysis remain available. Stored addresses are not all scanned: processed wallets have completed an available or bounded history scan, or advanced to incremental refresh.</p>
+  </div>
   <form id="rmAdminForm" class="rm-admin-form-card">
     <div class="rm-admin-policy"><strong>Alchemy · Primary</strong><span>→</span><span>Helius · Backup if needed</span></div>
     <div class="rm-admin-form-grid">
@@ -7955,7 +7976,7 @@ const fields = {
 })();
 </script>
 
-<script src="admin-rugmemory.js?v=3" defer></script>
+<script src="admin-rugmemory.js?v=4" defer></script>
 <script src="fomo.js?v=1"></script>
 <script src="youtube.js?v=2" defer></script>
 <script src="AI.js?v=7" defer></script>
