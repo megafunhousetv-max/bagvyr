@@ -8,8 +8,15 @@
   const notice = $("rmAdminNotice");
   const scan = $("rmAdminScan");
   const report = $("rmAdminReport");
+  const historyList = $("rmAdminHistoryList");
+  const historyNotice = $("rmAdminHistoryNotice");
+  const historyPageLabel = $("rmAdminHistoryPage");
+  const historyPrev = $("rmAdminHistoryPrev");
+  const historyNext = $("rmAdminHistoryNext");
+  const historyRefresh = $("rmAdminHistoryRefresh");
   const buttons = Array.from(form.querySelectorAll("button"));
   let generation = 0, owner = null, controller = null, busy = false, bound = false;
+  let historyGeneration=0, historyOwner=null, historyController=null, historyBusy=false, historyPage=1, historyTotal=0;
   const b58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
   const signature = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
   const messages = {
@@ -63,6 +70,100 @@
     for(const row of rows){const r=el("tr");for(const v of row){const cell=el("td");if(v instanceof Node)cell.append(v);else cell.textContent=String(v??"—");r.append(cell);}body.append(r);}
     t.append(body);wrap.append(t);return wrap;
   }
+  function updateHistoryControls(){
+    const pages=Math.max(1,Math.ceil(historyTotal/10));
+    historyPrev.disabled=historyBusy||historyPage<=1;
+    historyNext.disabled=historyBusy||historyPage>=pages;
+    historyRefresh.disabled=historyBusy;
+    historyPageLabel.textContent="Page "+historyPage+" of "+pages+" · "+historyTotal+" scan"+(historyTotal===1?"":"s");
+  }
+  function clearHistory(){
+    historyGeneration++;historyController?.abort();historyController=null;
+    historyOwner=null;historyBusy=false;historyPage=1;historyTotal=0;
+    historyNotice.textContent="";historyList.replaceChildren();updateHistoryControls();
+  }
+  function storedProfile(value){
+    if(typeof value!=="string"||!value)return null;
+    try {
+      const u=new URL(value);
+      if(u.protocol!=="https:"||!u.hostname||u.username||u.password)return null;
+      const link=el("a","Profile (unverified)","rm-admin-history-sub");
+      link.href=u.href;link.target="_blank";link.rel="noopener noreferrer";return link;
+    }catch{return null;}
+  }
+  function openStoredWallet(req,action){
+    if(busy||!b58.test(req.wallet||""))return;
+    reset();
+    wallet.value=req.wallet;
+    $("rmAdminLabel").value=req.label||"";
+    $("rmAdminProfile").value=req.profile_url||"";
+    const saved=String(req.requested_rows_per_provider);
+    if(["10","100","250","500"].includes(saved))$("rmAdminRows").value=saved;
+    void run(action,true);
+  }
+  function renderHistory(requests){
+    historyList.replaceChildren();
+    if(!requests.length){historyList.append(el("p","No saved deep scans on this page.","muted"));return;}
+    const rows=requests.map(req=>{
+      const w=el("div",undefined,"rm-admin-history-wallet");
+      w.append(addressLink(req.wallet));
+      if(req.label)w.append(el("span","Label: "+req.label,"rm-admin-history-sub"));
+      const profile=storedProfile(req.profile_url);if(profile)w.append(profile);
+      const state=req.status==="complete"?"Completed":req.status==="active"?"In progress":req.status==="failed"?"Failed":"Unknown";
+      const status=el("div",undefined,"rm-admin-history-wallet");
+      status.append(el("span",state,"rm-admin-history-state rm-admin-history-"+(["active","complete","failed"].includes(req.status)?req.status:"unknown")));
+      if(req.last_error)status.append(el("span",String(req.last_error),"rm-admin-history-sub"));
+      const dates=el("div",undefined,"rm-admin-history-wallet");
+      dates.append(el("span",date(req.created_at)),el("span","Finished: "+date(req.finished_at),"rm-admin-history-sub"));
+      const actions=el("div",undefined,"rm-admin-history-row-actions");
+      for(const [action,label] of [["status","Progress"],["report","Funding"]]){
+        const button=el("button",label);button.type="button";
+        button.setAttribute("aria-label",label+" for "+req.wallet);
+        button.addEventListener("click",()=>openStoredWallet(req,action));actions.append(button);
+      }
+      return [w,status,req.requested_rows_per_provider,dates,actions];
+    });
+    historyList.append(table(["Wallet","Status","Rows/provider","Started / finished","View wallet"],rows));
+  }
+  async function loadHistory(page=historyPage){
+    if(panel.hidden||$("dashboard")?.hidden)return;
+    const config=window.BAGVYR_SUPABASE,client=window.BAGVYR_ADMIN_CLIENT;
+    if(!config?.url||!config?.publishableKey||!client){historyNotice.textContent="Admin session unavailable.";return;}
+    const gen=++historyGeneration;
+    historyController?.abort();
+    const local=new AbortController();historyController=local;historyBusy=true;updateHistoryControls();
+    const timeout=setTimeout(()=>local.abort(),20000);
+    historyNotice.textContent="Loading scan history…";
+    try{
+      const {data,error}=await client.auth.getSession();
+      if(gen!==historyGeneration)return;
+      if(error||!data?.session?.access_token)throw new Error("AUTH_REQUIRED");
+      historyOwner=data.session.user.id;
+      const result=await fetch(config.url.replace(/\/$/,"")+"/functions/v1/ri-rugmemory-deep-scan",{
+        method:"POST",headers:{apikey:config.publishableKey,Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
+        body:JSON.stringify({action:"history",page}),cache:"no-store",signal:local.signal
+      });
+      const payload=await result.json().catch(()=>null);
+      if(gen!==historyGeneration)return;
+      if(!result.ok||payload?.success!==true)throw new Error(payload?.error||(result.status===401?"AUTH_REQUIRED":result.status===403?"ADMIN_REQUIRED":result.status===429?"RATE_LIMITED":"SERVICE_UNAVAILABLE"));
+      if(payload.page!==page||payload.page_size!==10||!Number.isSafeInteger(payload.total)||payload.total<0||!Array.isArray(payload.requests)||payload.requests.length>10)
+        throw new Error("DATABASE_REQUEST_FAILED");
+      const last=Math.max(1,Math.ceil(payload.total/10));
+      if(page>last){historyTotal=payload.total;return await loadHistory(last);}
+      historyPage=page;historyTotal=payload.total;
+      renderHistory(payload.requests);
+      historyNotice.textContent=historyTotal?"":"No deep scan requests saved yet.";
+    }catch(error){
+      if(gen!==historyGeneration)return;
+      if(["AUTH_REQUIRED","ADMIN_REQUIRED"].includes(error.message)){
+        historyList.replaceChildren();historyTotal=0;historyPage=1;historyOwner=null;
+      }
+      historyNotice.textContent=error.name==="AbortError"?"History request timed out. Use Refresh history.":messages[error.message]||"Could not load history. Try Refresh history.";
+    }finally{
+      clearTimeout(timeout);
+      if(gen===historyGeneration){historyBusy=false;historyController=null;updateHistoryControls();}
+    }
+  }
   function renderScan(data) {
     scan.hidden=false;scan.replaceChildren(el("h3","Deep scan progress"));
     if (!data.found) {scan.append(el("p","No deep scan request recorded for this wallet."));return;}
@@ -95,7 +196,7 @@
     if(s.has_more_counterparties)report.append(el("p","Showing the first "+s.listed_counterparties+" counterparties; summary includes all stored verified evidence.","muted"));
     report.append(el("p","Only stored, verified direct SOL transfers of at least 0.01 SOL. This is not a complete wallet balance or transaction history. Confirmed bundle count: unknown. A connection is not proof of common ownership or wrongdoing.","muted"));
   }
-  async function run(action) {
+  async function run(action,reveal=false) {
     if (busy || panel.hidden || $("dashboard")?.hidden) return;
     const value=wallet.value.trim();
     if(!b58.test(value)){notice.textContent="Enter a valid Solana address.";return;}
@@ -129,8 +230,13 @@
       if(action==="request"){
         notice.textContent=payload.already_active?"A deep scan is already active. Use Check progress.":payload.already_exhausted?"Both providers have exhausted their available historical records. Review the funding report.":"Priority scan queued. Use Check progress to monitor it.";
         scan.replaceChildren();scan.hidden=true;
-      }else if(action==="status"){renderScan(payload);notice.textContent="Progress loaded.";}
-      else {renderReport(payload);notice.textContent="Funding evidence loaded.";}
+        void loadHistory(1);
+      }else if(action==="status"){
+        renderScan(payload);notice.textContent="Progress loaded.";
+        if(reveal)scan.scrollIntoView({block:"start"});
+        void loadHistory(historyPage);
+      }
+      else {renderReport(payload);notice.textContent="Funding evidence loaded.";if(reveal)report.scrollIntoView({block:"start"});}
     }catch(error){
       if(generation===myGen)notice.textContent=error.name==="AbortError"?"Request timed out. Check progress before trying again.":messages[error.message]||"Request failed. Please try again.";
     }finally{
@@ -142,11 +248,20 @@
   form.addEventListener("submit",event=>{event.preventDefault();if(form.reportValidity())void run("request");});
   $("rmAdminStatus").addEventListener("click",()=>void run("status"));
   $("rmAdminFunding").addEventListener("click",()=>void run("report"));
-  document.addEventListener("bagvyr:admin-section",event=>{if(event.detail?.section!=="rug-memory")reset();});
+  historyPrev.addEventListener("click",()=>void loadHistory(historyPage-1));
+  historyNext.addEventListener("click",()=>void loadHistory(historyPage+1));
+  historyRefresh.addEventListener("click",()=>void loadHistory(1));
+  document.addEventListener("bagvyr:admin-section",event=>{
+    if(event.detail?.section==="rug-memory")void loadHistory(1);
+    else {reset();clearHistory();}
+  });
   function bindAuth(){
     const client=window.BAGVYR_ADMIN_CLIENT;
     if(!client||bound)return;bound=true;
-    client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||(owner&&session?.user?.id!==owner))reset();});
+    client.auth.onAuthStateChange((event,session)=>{
+      if(event==="SIGNED_OUT"||(owner&&session?.user?.id!==owner)||(historyOwner&&session?.user?.id!==historyOwner)){reset();clearHistory();}
+    });
   }
-  window.addEventListener("bagvyr-admin-ready",bindAuth);bindAuth();
+  window.addEventListener("bagvyr-admin-ready",bindAuth);bindAuth();updateHistoryControls();
 })();
+
