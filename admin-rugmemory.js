@@ -14,6 +14,12 @@
   const historyPrev = $("rmAdminHistoryPrev");
   const historyNext = $("rmAdminHistoryNext");
   const historyRefresh = $("rmAdminHistoryRefresh");
+  const controlToggle = $("rmAdminBackgroundToggle");
+  const controlRefresh = $("rmAdminBackgroundRefresh");
+  const controlState = $("rmAdminBackgroundState");
+  const controlMetrics = $("rmAdminBackgroundMetrics");
+  const controlNotice = $("rmAdminBackgroundNotice");
+  let controlGeneration=0, controlOwner=null, controlController=null, controlBusy=false, controlEnabled=null;
   const buttons = Array.from(form.querySelectorAll("button"));
   let generation = 0, owner = null, controller = null, busy = false, bound = false;
   let historyGeneration=0, historyOwner=null, historyController=null, historyBusy=false, historyPage=1, historyTotal=0;
@@ -127,6 +133,70 @@
       return [w,status,size,dates,actions];
     });
     historyList.append(table(["Wallet","Status","Scan size","Started / finished","View wallet"],rows));
+  }
+  function updateControlButtons() {
+    controlToggle.disabled=controlBusy||controlEnabled===null;
+    controlRefresh.disabled=controlBusy;
+    controlToggle.textContent=controlEnabled===true?"Pause automatic scans":controlEnabled===false?"Enable automatic scans":"Automatic scans";
+    controlToggle.className=controlEnabled===true?"rm-admin-control-pause":"primary";
+  }
+  function clearControl() {
+    controlGeneration++;controlController?.abort();controlController=null;controlOwner=null;
+    controlBusy=false;controlEnabled=null;
+    controlState.textContent="Status unavailable";
+    controlState.className="rm-admin-history-state rm-admin-history-unknown";
+    controlMetrics.replaceChildren();
+    controlNotice.textContent="";
+    updateControlButtons();
+  }
+  const wholeNumber=v=>Number.isSafeInteger(v)&&v>=0;
+  function showControl(data) {
+    const counts=data.counts||{};
+    const names=["stored_wallets","processed_wallets","queued_jobs","running_jobs","active_deep_scans","running_automatic_wallet_jobs","running_market_jobs"];
+    if(typeof data.background_enabled!=="boolean"||!names.every(k=>wholeNumber(counts[k])))throw new Error("DATABASE_REQUEST_FAILED");
+    controlEnabled=data.background_enabled;
+    controlState.textContent=controlEnabled?"Running":"Paused";
+    controlState.className="rm-admin-history-state rm-admin-history-"+(controlEnabled?"complete":"active");
+    const fmt=v=>v.toLocaleString("en-US");
+    controlMetrics.replaceChildren(summaryCard("Wallets stored",fmt(counts.stored_wallets)),
+      summaryCard("Wallets processed",fmt(counts.processed_wallets)),summaryCard("Queued wallet jobs",fmt(counts.queued_jobs)),
+      summaryCard("Manual deep scans active",fmt(counts.active_deep_scans)));
+    const inflight=counts.running_automatic_wallet_jobs+counts.running_market_jobs;
+    controlNotice.textContent=(controlEnabled?"Automatic wallet and market collection enabled.":inflight?"Paused · "+inflight+" automatic job(s) finishing.":"Paused · no automatic wallet or market jobs running.")+" Updated "+date(data.checked_at)+".";
+  }
+  async function loadControl(enabled) {
+    if(controlBusy||panel.hidden||$("dashboard")?.hidden)return;
+    const setting=typeof enabled==="boolean";
+    const config=window.BAGVYR_SUPABASE,client=window.BAGVYR_ADMIN_CLIENT;
+    if(!config?.url||!config?.publishableKey||!client){clearControl();controlNotice.textContent="Admin session unavailable.";return;}
+    const gen=++controlGeneration;
+    controlController?.abort();
+    const local=new AbortController();controlController=local;controlBusy=true;updateControlButtons();
+    const timeout=setTimeout(()=>local.abort(),20000);
+    controlNotice.textContent=setting?"Saving background scan setting…":"Loading scan status…";
+    try{
+      const {data,error}=await client.auth.getSession();
+      if(gen!==controlGeneration)return;
+      if(error||!data?.session?.access_token)throw new Error("AUTH_REQUIRED");
+      controlOwner=data.session.user.id;
+      const body=setting?{action:"background_set",enabled}:{action:"background_status"};
+      const result=await fetch(config.url.replace(/\/$/,"")+"/functions/v1/ri-rugmemory-deep-scan",{
+        method:"POST",headers:{apikey:config.publishableKey,Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
+        body:JSON.stringify(body),cache:"no-store",signal:local.signal
+      });
+      const payload=await result.json().catch(()=>null);
+      if(gen!==controlGeneration)return;
+      if(!result.ok||payload?.success!==true)throw new Error(payload?.error||(result.status===401?"AUTH_REQUIRED":result.status===403?"ADMIN_REQUIRED":result.status===429?"RATE_LIMITED":"SERVICE_UNAVAILABLE"));
+      showControl(payload);
+    }catch(error){
+      if(gen!==controlGeneration)return;
+      controlEnabled=null;controlState.textContent="Status unavailable";controlState.className="rm-admin-history-state rm-admin-history-unknown";
+      controlMetrics.replaceChildren();
+      controlNotice.textContent=(messages[error.message]||"Could not verify the background scan setting.")+" Refresh status before trying again.";
+    }finally{
+      clearTimeout(timeout);
+      if(gen===controlGeneration){controlBusy=false;controlController=null;updateControlButtons();}
+    }
   }
   async function loadHistory(page=historyPage){
     if(panel.hidden||$("dashboard")?.hidden)return;
@@ -279,20 +349,22 @@
   form.addEventListener("submit",event=>{event.preventDefault();if(form.reportValidity())void run("request");});
   $("rmAdminStatus").addEventListener("click",()=>void run("status"));
   $("rmAdminFunding").addEventListener("click",()=>void run("report"));
+  controlToggle.addEventListener("click",()=>{if(controlEnabled!==null)void loadControl(!controlEnabled);});
+  controlRefresh.addEventListener("click",()=>void loadControl());
   historyPrev.addEventListener("click",()=>void loadHistory(historyPage-1));
   historyNext.addEventListener("click",()=>void loadHistory(historyPage+1));
   historyRefresh.addEventListener("click",()=>void loadHistory(1));
   document.addEventListener("bagvyr:admin-section",event=>{
-    if(event.detail?.section==="rug-memory")void loadHistory(1);
-    else {reset();clearHistory();}
+    if(event.detail?.section==="rug-memory"){void loadHistory(1);void loadControl();}
+    else {reset();clearHistory();clearControl();}
   });
   function bindAuth(){
     const client=window.BAGVYR_ADMIN_CLIENT;
     if(!client||bound)return;bound=true;
     client.auth.onAuthStateChange((event,session)=>{
-      if(event==="SIGNED_OUT"||(owner&&session?.user?.id!==owner)||(historyOwner&&session?.user?.id!==historyOwner)){reset();clearHistory();}
+      if(event==="SIGNED_OUT"||(owner&&session?.user?.id!==owner)||(historyOwner&&session?.user?.id!==historyOwner)||(controlOwner&&session?.user?.id!==controlOwner)){reset();clearHistory();clearControl();}
     });
   }
-  window.addEventListener("bagvyr-admin-ready",bindAuth);bindAuth();updateHistoryControls();
+  window.addEventListener("bagvyr-admin-ready",bindAuth);bindAuth();updateHistoryControls();updateControlButtons();
 })();
 
