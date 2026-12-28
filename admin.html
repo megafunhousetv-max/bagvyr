@@ -3609,6 +3609,11 @@ aria-controls="premiumSection"
   <span>Premium</span>
 </button>
 
+<button type="button" class="admin-nav-button" data-admin-section="rug-memory" aria-controls="rugMemoryAdminSection">
+  <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="18" cy="18" r="3"></circle><path d="m9 11 6-4m-6 6 6 4"></path></svg>
+  <span>Rug Memory</span>
+</button>
+
 <button
   type="button"
   class="admin-nav-button"
@@ -3816,6 +3821,44 @@ aria-controls="premiumSection"
           </button>
         </div>
       </div>
+
+<section id="rugMemoryAdminSection" class="admin-section" aria-label="Rug Memory Deep Scan" hidden>
+  <style>
+    #rugMemoryAdminSection .rm-admin-actions {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+    #rugMemoryAdminSection .rm-admin-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+    #rugMemoryAdminSection .rm-admin-metric {display:grid;gap:6px;border:1px solid #26473c;border-radius:10px;padding:12px;background:#10251c}
+    #rugMemoryAdminSection .rm-admin-metric strong {font-size:20px;overflow-wrap:anywhere}
+    #rugMemoryAdminSection .rm-admin-metric span {font-size:12px;color:#a6c1b2}
+    #rugMemoryAdminSection .rm-admin-output {margin:20px 0;padding:16px;border:1px solid #26473c;border-radius:12px;min-width:0}
+    #rugMemoryAdminSection .rm-admin-scroll {overflow-x:auto;margin:12px 0}
+    #rugMemoryAdminSection table {width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+    #rugMemoryAdminSection th,#rugMemoryAdminSection td {padding:10px;border-bottom:1px solid #26473c;vertical-align:top}
+    #rugMemoryAdminSection td a {overflow-wrap:anywhere;color:#54dfac}
+    #rugMemoryAdminSection .rm-admin-proofs {min-width:185px;display:grid;gap:7px}
+    #rugMemoryAdminSection input,#rugMemoryAdminSection select {max-width:100%;width:100%;box-sizing:border-box}
+    #rugMemoryAdminSection h3 {margin-top:0}
+  </style>
+  <h2>Rug Memory · Deep Scan</h2>
+  <p class="muted">Prioritize a public Solana wallet for deeper historical coverage. Up to two priority scans can run at once. Labels are private and unverified.</p>
+  <form id="rmAdminForm">
+    <label for="rmAdminWallet">Solana wallet address</label>
+    <input id="rmAdminWallet" required maxlength="44" minlength="32" autocomplete="off" spellcheck="false" placeholder="Wallet address">
+    <label for="rmAdminLabel">Admin label (optional)</label>
+    <input id="rmAdminLabel" maxlength="80" autocomplete="off" placeholder="Research label">
+    <label for="rmAdminProfile">Public profile URL (optional, unverified)</label>
+    <input id="rmAdminProfile" type="url" maxlength="500" placeholder="https://..." autocomplete="off">
+    <label for="rmAdminRows">Additional history rows per provider</label>
+    <select id="rmAdminRows"><option value="10">10 · small test</option><option value="100">100</option><option value="250" selected>250</option><option value="500">500 · maximum per request</option></select>
+    <div class="rm-admin-actions">
+      <button class="primary" type="submit">Start priority scan</button>
+      <button id="rmAdminStatus" type="button">Check progress</button>
+      <button id="rmAdminFunding" type="button">View funding evidence</button>
+    </div>
+  </form>
+  <p id="rmAdminNotice" role="status" aria-live="polite"></p>
+  <div id="rmAdminScan" class="rm-admin-output" hidden></div>
+  <div id="rmAdminReport" class="rm-admin-output" hidden></div>
+</section>
 
 <section
   id="fomoSection"
@@ -4722,6 +4765,7 @@ $("overviewSection").parentElement.append(
 );
 
 const adminSections = {
+  "rug-memory": $("rugMemoryAdminSection"),
   telegram: $("telegramSection"),
   rii: $("riiSection"),
   fomo: $("fomoSection"),
@@ -4742,6 +4786,7 @@ const adminNavigation = document.querySelectorAll(
 );
 
 const adminTitles = {
+  "rug-memory": "Rug Memory",
   telegram: "Telegram",
   rii: "RII Studio",
   fomo: "Fomo",
@@ -7857,6 +7902,7 @@ const fields = {
 })();
 </script>
 
+<script src="admin-rugmemory.js?v=1" defer></script>
 <script src="fomo.js?v=1"></script>
 <script src="youtube.js?v=2" defer></script>
 <script src="AI.js?v=7" defer></script>
