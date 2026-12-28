@@ -3837,6 +3837,17 @@ aria-controls="premiumSection"
     #rugMemoryAdminSection .rm-admin-proofs {min-width:185px;display:grid;gap:7px}
     #rugMemoryAdminSection input,#rugMemoryAdminSection select {max-width:100%;width:100%;box-sizing:border-box}
     #rugMemoryAdminSection h3 {margin-top:0}
+    #rugMemoryAdminSection .rm-admin-history-head,#rugMemoryAdminSection .rm-admin-history-pager {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+    #rugMemoryAdminSection .rm-admin-history-head h3 {margin:0}
+    #rugMemoryAdminSection .rm-admin-history-wallet {display:grid;gap:5px;max-width:330px;overflow-wrap:anywhere}
+    #rugMemoryAdminSection .rm-admin-history-sub {font-size:12px;color:#a6c1b2}
+    #rugMemoryAdminSection .rm-admin-history-state {width:max-content;border:1px solid #496052;border-radius:20px;padding:4px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+    #rugMemoryAdminSection .rm-admin-history-complete {background:#123a2a;color:#83e5ad;border-color:#286b46}
+    #rugMemoryAdminSection .rm-admin-history-active {background:#382e19;color:#f0d48a;border-color:#68572e}
+    #rugMemoryAdminSection .rm-admin-history-failed {background:#401d25;color:#f3a5b0;border-color:#75414b}
+    #rugMemoryAdminSection .rm-admin-history-row-actions {display:flex;flex-wrap:wrap;gap:6px;min-width:145px}
+    #rugMemoryAdminSection .rm-admin-history-row-actions button,#rugMemoryAdminSection .rm-admin-history-pager button,#rugMemoryAdminSection .rm-admin-history-head button {width:auto;padding:8px 12px;font-size:12px;margin:0}
+    #rugMemoryAdminSection .rm-admin-history-pager {margin-top:10px}
   </style>
   <h2>Rug Memory · Deep Scan</h2>
   <p class="muted">Prioritize a public Solana wallet for deeper historical coverage. Up to two priority scans can run at once. Labels are private and unverified.</p>
@@ -3858,6 +3869,20 @@ aria-controls="premiumSection"
   <p id="rmAdminNotice" role="status" aria-live="polite"></p>
   <div id="rmAdminScan" class="rm-admin-output" hidden></div>
   <div id="rmAdminReport" class="rm-admin-output" hidden></div>
+  <div id="rmAdminHistory" class="rm-admin-output">
+    <div class="rm-admin-history-head">
+      <h3>Deep scan history</h3>
+      <button id="rmAdminHistoryRefresh" type="button">Refresh history</button>
+    </div>
+    <p class="muted">Saved requests, newest first. Progress and funding open the latest stored wallet data.</p>
+    <p id="rmAdminHistoryNotice" role="status" aria-live="polite"></p>
+    <div id="rmAdminHistoryList"></div>
+    <div class="rm-admin-history-pager">
+      <button id="rmAdminHistoryPrev" type="button" disabled>Previous</button>
+      <span id="rmAdminHistoryPage" aria-live="polite">Page 1 of 1 · 0 scans</span>
+      <button id="rmAdminHistoryNext" type="button" disabled>Next</button>
+    </div>
+  </div>
 </section>
 
 <section
@@ -7902,7 +7927,7 @@ const fields = {
 })();
 </script>
 
-<script src="admin-rugmemory.js?v=1" defer></script>
+<script src="admin-rugmemory.js?v=2" defer></script>
 <script src="fomo.js?v=1"></script>
 <script src="youtube.js?v=2" defer></script>
 <script src="AI.js?v=7" defer></script>
