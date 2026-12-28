@@ -121,9 +121,12 @@
         button.setAttribute("aria-label",label+" for "+req.wallet);
         button.addEventListener("click",()=>openStoredWallet(req,action));actions.append(button);
       }
-      return [w,status,req.requested_rows_per_provider,dates,actions];
+      const size=el("div",undefined,"rm-admin-history-wallet");
+      size.append(el("strong",req.requested_rows_per_provider??"—"));
+      size.append(el("span",req.collection_policy==="primary_fallback"?(req.collection_provider==="helius"?"Backup used":"Primary-first"):"Legacy · per source","rm-admin-history-sub"));
+      return [w,status,size,dates,actions];
     });
-    historyList.append(table(["Wallet","Status","Rows/provider","Started / finished","View wallet"],rows));
+    historyList.append(table(["Wallet","Status","Scan size","Started / finished","View wallet"],rows));
   }
   async function loadHistory(page=historyPage){
     if(panel.hidden||$("dashboard")?.hidden)return;
@@ -165,17 +168,45 @@
     }
   }
   function renderScan(data) {
-    scan.hidden=false;scan.replaceChildren(el("h3","Deep scan progress"));
+    scan.hidden=false;scan.replaceChildren();
+    const head=el("div",undefined,"rm-admin-history-head");
+    head.append(el("h3","Deep scan progress"));
+    scan.append(head);
     if (!data.found) {scan.append(el("p","No deep scan request recorded for this wallet."));return;}
     const req=data.request||{}, job=data.job||{};
-    const state=req.status==="complete"?"Scan request complete":req.status==="active"?"In progress":req.status==="failed"?"Scan failed":"Status unavailable";
-    scan.append(el("p",state+" · Wallet job: "+(job.status||"unknown")));
-    if(req.label) scan.append(el("p","Admin label (unverified): "+req.label,"muted"));
-    scan.append(el("p","Requested "+(req.requested_rows_per_provider??"—")+" additional rows per provider · Started "+date(req.created_at)+" · Finished "+date(req.finished_at),"muted"));
+    const state=req.status==="complete"?"Completed":req.status==="active"?"In progress":req.status==="failed"?"Failed":"Status unavailable";
+    head.append(el("span",state,"rm-admin-history-state rm-admin-history-"+(["active","complete","failed"].includes(req.status)?req.status:"unknown")));
     const providers=Array.isArray(data.providers)?data.providers:[];
-    scan.append(table(["Provider","Rows tracked","Target","Coverage"],providers.map(p=>[p.provider,p.rows_scanned,p.target_rows,p.exhausted?"Available history scanned":p.capped?"Budget reached":"In progress"])));
-    if(req.last_error||job.last_error)scan.append(el("p","Last error: "+(req.last_error||job.last_error),"muted"));
-    scan.append(el("p","Rows are provider observations and can overlap. Completion does not prove complete lifetime coverage or a confirmed bundle.","muted"));
+    const legacy=req.collection_policy!=="primary_fallback";
+    const source=req.collection_provider==="helius"?"helius":"alchemy";
+    const requested=Number.isSafeInteger(req.requested_rows_per_provider)&&req.requested_rows_per_provider>0?req.requested_rows_per_provider:null;
+    const relevant=legacy?["alchemy","helius"].map(name=>providers.find(p=>p.provider===name)):[providers.find(p=>p.provider===source)];
+    const rowsFor=p=>p&&requested!==null&&Number.isSafeInteger(p.rows_scanned)&&Number.isSafeInteger(p.target_rows)
+      ?Math.min(requested,Math.max(0,p.rows_scanned-Math.max(0,p.target_rows-requested))):null;
+    const fractions=relevant.map(p=>p?.exhausted||p?.capped?1:rowsFor(p)===null?null:rowsFor(p)/requested);
+    const known=fractions.every(v=>v!==null);
+    const percent=req.status==="complete"?100:known?Math.min(100,Math.floor(Math.min(...fractions)*100)):null;
+    const finished=relevant.every(p=>p?.exhausted||p?.capped);
+    const coverage=req.status==="complete"&&relevant.every(p=>p?.exhausted)?"Available history scanned"
+      :req.status==="complete"||finished?"Scan budget / coverage reached":req.status==="failed"?"Incomplete":"Collecting / verifying";
+    const metrics=el("div",undefined,"rm-admin-metrics");
+    metrics.append(summaryCard("Requested rows",requested===null?"—":requested+(legacy?" / source":"")),
+      summaryCard(legacy?"Processing mode":"History source",legacy?"Legacy":source==="helius"?"Helius · backup":"Alchemy · primary"),
+      summaryCard("Scan progress",percent===null?"—":percent+"%"));
+    scan.append(metrics);
+    const bar=el("progress",undefined,"rm-admin-progress");
+    bar.setAttribute("max","100");bar.setAttribute("aria-label","History collection progress");
+    if(percent!==null)bar.setAttribute("value",String(percent));
+    scan.append(bar);
+    const line=el("div",undefined,"rm-admin-progress-detail");
+    line.append(el("strong",coverage),el("span",req.status==="active"?"Wallet job: "+(job.status||"unknown"):"", "muted"));
+    scan.append(line);
+    if(!legacy&&rowsFor(relevant[0])!==null)scan.append(el("p",rowsFor(relevant[0])+" / "+requested+" additional rows tracked by the selected source. Not a unique transaction count.","muted"));
+    if(req.label) scan.append(el("p","Admin label (unverified): "+req.label,"muted"));
+    scan.append(el("p","Started "+date(req.created_at)+" · Finished "+date(req.finished_at),"muted"));
+    if(req.last_error||(req.status==="active"&&job.last_error))scan.append(el("p","Last error: "+(req.last_error||job.last_error),"muted"));
+    scan.append(el("p",legacy?"Legacy request retained its original two-source limits; progress reflects the slower source, not a sum.":"Alchemy is preferred; Helius is used only when backup history is needed. A source change may lower the displayed progress while coverage is recovered.","muted"));
+    scan.append(el("p","Historical coverage is limited. Completion does not prove complete lifetime coverage or a confirmed bundle.","muted"));
   }
   function renderReport(data) {
     report.hidden=false;report.replaceChildren(el("h3","Verified funding evidence"));
@@ -228,7 +259,7 @@
         throw new Error(payload?.error||(result.status===401?"AUTH_REQUIRED":result.status===403?"ADMIN_REQUIRED":result.status===429?"RATE_LIMITED":"SERVICE_UNAVAILABLE"));
       }
       if(action==="request"){
-        notice.textContent=payload.already_active?"A deep scan is already active. Use Check progress.":payload.already_exhausted?"Both providers have exhausted their available historical records. Review the funding report.":"Priority scan queued. Use Check progress to monitor it.";
+        notice.textContent=payload.already_active?"A deep scan is already active. Use Check progress.":payload.already_exhausted?"No additional available historical records. Review the funding report.":"Priority scan queued. Use Check progress to monitor it.";
         scan.replaceChildren();scan.hidden=true;
         void loadHistory(1);
       }else if(action==="status"){
