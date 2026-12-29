@@ -66,39 +66,41 @@ holdingsPage: 0
   function renderPortfolioProtection(root, review, tokens, incompleteBalance) {
     const card = make("section", "rt-card");
     card.setAttribute("aria-label", "Portfolio Protection");
-    card.style.margin = "16px 0";
+    card.style.margin = "12px 0";
+    card.style.padding = "14px 18px";
     const header = make("div", "rt-heading");
+    header.style.marginBottom = "0";
+    header.style.flexWrap = "wrap";
     const title = make("div");
-    title.append(make("h3", "", "Portfolio Protection"),
-      make("p", "rt-muted", "Premium · Read-only risk review"));
-    const action = button(review.busy ? "Checking…" :
-      review.cooldown ? "Review available shortly" : "Check next " + Math.min(3, review.remaining),
-      () => portfolioReview.run(reviewKey(), tokens), "rt-button rt-primary");
-    action.disabled = review.busy || review.cooldown > 0 || review.remaining === 0;
-    if (!review.busy && !review.remaining) action.textContent = "Review up to date";
-    header.append(title, action);
-    const summary = make("div", "rt-portfolio-overview");
-    for (const [label, value] of [
-      ["Recently checked", review.reviewed + "/" + review.total],
-      ["Tokens to review", review.reviewed ? String(review.attention) : "—"],
-      ["Limited / unavailable", review.reviewed ? String(review.incomplete) : "—"]
-    ]) {
-      const metric = make("div", "rt-portfolio-metric");
-      metric.append(make("span", "rt-account-label", label),
-        make("strong", "rt-account-number", value));
-      summary.append(metric);
+    const status = [];
+    if (!review.total) status.push("No tokens to check");
+    else if (!review.reviewed) status.push(review.busy ? "Checking tokens…" : "Check the risk of your tokens");
+    else {
+      status.push(review.reviewed + "/" + review.total + " checked");
+      if (review.attention) status.push(review.attention + " to review");
+      if (review.incomplete) status.push(review.incomplete + " with limited data");
     }
-    const note = make("p", "rt-small", review.notice ||
-      "Checks the largest priced holdings first, then unpriced tokens. Up to 3 per request. Results expire after 5 minutes.");
-    note.setAttribute("aria-live", "polite");
-    card.append(header, summary, note);
-    if (review.notice.startsWith("Premium required")) {
-      const unlock = make("a", "rt-button", "View Premium");
+    if (!review.busy && review.cooldown && review.remaining) status.push("Next check shortly");
+    else if (!review.busy && review.remaining > 3) status.push("3 tokens per check");
+    if (incompleteBalance) status.push("Incomplete wallet data");
+    const locked = review.notice.startsWith("Premium required");
+    const accessError = review.notice.startsWith("Premium access could not");
+    const message = make("p", "rt-small", locked ? "Unlock with Premium" :
+      accessError ? "Access check failed. Try again." : status.join(" · "));
+    message.style.margin = "4px 0 0";
+    message.setAttribute("aria-live", "polite");
+    if (locked) {
+      const unlock = make("a", "", "View Premium");
       unlock.href = "#premium";
-      card.append(unlock);
+      message.append(" · ", unlock);
     }
-    if (incompleteBalance) card.append(make("p", "rt-warning", "Wallet balances are incomplete; unseen tokens are not counted."));
-    card.append(make("p", "rt-small", "Scanner snapshots only; not live monitoring or a guarantee of safety."));
+    title.append(make("h3", "", "Portfolio Protection · Premium"), message);
+    const action = button(review.busy ? "Checking…" : review.total && !review.remaining ? "Checked" : "Check portfolio",
+      () => portfolioReview.run(reviewKey(), tokens), "rt-button rt-primary");
+    action.disabled = review.busy || review.cooldown > 0 || !review.remaining;
+    action.title = "Manual risk check. Up to 3 tokens per check. Results expire after 5 minutes; not a safety guarantee.";
+    header.append(title, action);
+    card.append(header);
     root.append(card);
   }
 
@@ -1804,12 +1806,12 @@ for (const token of pageRows) {
     if (finding) {
       const detail = [
         finding.score === null ? finding.label : "Scanner " + Math.round(finding.score) + "/100 · " + finding.label,
-        finding.partial ? "Partial data" : !finding.coverageReported ? "Coverage not reported" : "",
-        ...finding.flags,
-        "Checked " + new Date(finding.checkedAt).toLocaleTimeString()
+        finding.partial || !finding.coverageReported ? "Limited data" : "",
+        ...finding.flags
       ].filter(Boolean).join(" · ");
       const risk = make("small", "rt-muted", detail);
       risk.style.whiteSpace = "normal";
+      risk.title = "Checked " + new Date(finding.checkedAt).toLocaleTimeString() + " · Not a safety guarantee";
       if (finding.flags.length || (finding.score !== null && finding.score < 60)) {
         risk.style.color = "#f3a5a0";
       }
