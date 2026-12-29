@@ -440,16 +440,19 @@
     const warning = label === "Unusual volume pattern" || label === "Volatile MC";
     const color = severe ? "#f5a09a" : warning || label === "MC falling" ? "#ffca76" : label === "MC rising" ? "#8ee4bb" : "inherit";
     const emoji = severe ? "⚠️" : warning ? "🔎" : label === "MC rising" ? "📈" : label === "MC falling" ? "📉" : "📊";
+    const through = Date.parse(analysis?.through || "");
+    const historical = valid && Number.isFinite(through) && Date.now() - through > 2 * 60 * 60 * 1000;
+    const displayLabel = historical ? ({"MC rising":"Historical MC rise", "MC falling":"Historical MC decline", "MC stable":"Historical MC stability"}[label] || "Historical: " + label) : label;
     const heading = valid && analysis.ai_interpreted ? "AI Market Movement" : "Market Movement";
     return `
       <section aria-label="Market Movement"
         style="border-top:1px solid rgba(203,166,115,.22);margin-top:12px;padding-top:12px">
         <h4 style="margin:0 0 6px;font-size:inherit;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           ${heading}
-          <span style="color:${color};font-weight:500">${emoji} ${escape(label)}</span>
+          <span style="color:${color};font-weight:500">${historical ? "📊" : emoji} ${escape(displayLabel)}</span>
         </h4>
         <p style="margin:0;line-height:1.55;overflow-wrap:anywhere">${escape(valid ? analysis.summary : "Market-cap history is unavailable.")}</p>
-        ${valid ? '<small style="display:block;margin-top:4px;opacity:.7">MC history · Binance Web3</small>' : ""}
+        ${valid ? '<small style="display:block;margin-top:4px;opacity:.7">' + (historical ? "Current trend unavailable · " : "") + "MC history · Binance Web3</small>" : ""}
       </section>
     `;
   }
