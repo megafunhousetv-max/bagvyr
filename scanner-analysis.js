@@ -11,6 +11,8 @@
     ["kol", "KOL Holdings"],
     ["creator", "Creator & history"]
   ];
+  const premiumWalletTabs = new Set(["insiders", "bundlers", "kol"]);
+  const walletPremium = () => { const access = window.RI_PREMIUM?.getAccessState?.(); return access?.admin === true || access?.premium === true; };
   const tools = [["lab","Exit Lab"],["volume","Volume X-Ray"],["early_buyers","Early Buyers"]];
   const paths = {
     cap: "M4 20V13m5 7V9m5 11V5m5 15V3",
@@ -45,7 +47,7 @@
   const metrics = (items, style = "") => `<dl class="rsa-metrics ${style}">${items.map(([label, name, symbol]) =>
     `<div>${icon(symbol)}<div><dt>${label}</dt><dd>${field(name, name === "dropFromPeak" ? "data-drop" : "")}</dd></div></div>`).join("")}</dl>`;
   const bar = (items, key, label) => `<div class="rsa-tabs" role="group" aria-label="${label}">${items.map(([name, title]) =>
-    `<button type="button" data-${key}="${name}" aria-pressed="false">${title}</button>`).join("")}</div>`;
+    `<button type="button" data-${key}="${name}" aria-pressed="false">${key === "wallet" && premiumWalletTabs.has(name) ? icon("crown") : ""}${title}</button>`).join("")}</div>`;
   const card = (title, body) => `<section class="rsa-card"><h3>${title}</h3>${body}</section>`;
   const head = (title, symbol) => `<h3 class="rsa-heading">${icon(symbol)}${title}</h3>`;
   const meter = `<span class="rsa-meter" aria-hidden="true"><i></i></span>`;
@@ -135,6 +137,12 @@
       </section>
       <section id="rsa-wallets" hidden>
         ${bar(wallets,"wallet","Wallet analysis")}
+        <section class="rsa-card rsa-premium-gate" data-wallet-lock hidden>
+          <div>${icon("crown")}</div>
+          <h3 data-wallet-lock-title>Premium required</h3>
+          <p>Unlock detailed wallet analysis with RugInspect Premium.</p>
+          <a href="#premium">View Premium →</a>
+        </section>
         <div data-wallet-panel="distribution">
           ${metrics([["Holders","holderCount","people"],["Top 10 concentration","highlightTop10","cap"],["Supply","tokenSupply","supply"]],"rsa-three")}
           <div class="rsa-columns">
@@ -325,6 +333,11 @@
       const header = document.createElement("div");
       header.innerHTML = head("Creator & history","people");
       body.prepend(header);
+      const lock = document.createElement("section");
+      lock.className = "rsa-card rsa-premium-gate";
+      lock.dataset.creatorLock = "";
+      lock.innerHTML = `<div>${icon("crown")}</div><h3>Dev Sold &amp; Developer History · Premium required</h3><p>Unlock detailed developer activity with RugInspect Premium.</p><a href="#premium">View Premium →</a>`;
+      body.append(lock);
     }
 
     // Leave the canonical fields attached for the original renderers and timers.
@@ -351,6 +364,12 @@
           false
         );
       }
+    }
+
+    async function walletAuthHeaders() {
+      const client = window.RI_ACCOUNT_CLIENT || window.BAGVYR_ADMIN_CLIENT;
+      const session = (await client?.auth.getSession())?.data?.session;
+      return session?.access_token ? {Authorization: "Bearer " + session.access_token} : {};
     }
 
     let kolRequest;
@@ -430,7 +449,7 @@
 
     async function loadKol(force = false) {
       const mint = contract;
-      if (!mint || (!force && (kolRequest || kolLoadedFor === mint))) return;
+      if (!walletPremium() || !mint || (!force && (kolRequest || kolLoadedFor === mint))) return;
 
       kolRequest?.abort();
       const request = new AbortController();
@@ -447,12 +466,12 @@
         const response = await fetch(
           "https://bagvyr-api.megafunhousetv.workers.dev/api/kol-holders?ca=" +
             encodeURIComponent(mint),
-          { signal: request.signal }
+          { signal: request.signal, headers: await walletAuthHeaders() }
         );
         if (!response.ok) throw new Error("KOL request failed");
 
         const data = await response.json();
-        if (kolRequest !== request || mint !== contract) return;
+        if (kolRequest !== request || mint !== contract || !walletPremium()) return;
         if (!data.success || data.contract !== mint) {
           throw new Error("Unexpected KOL response");
         }
@@ -476,9 +495,13 @@
 
     function selectWallet(next) {
       wallet = next;
-      if (wallet === "kol") void loadKol();
+      const locked = premiumWalletTabs.has(wallet) && !walletPremium();
+      if (wallet === "kol" && !locked) void loadKol();
       all("[data-wallet]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.wallet === wallet)));
-      all("[data-wallet-panel]").forEach(section => hide(section, section.dataset.walletPanel !== wallet));
+      all("[data-wallet-panel]").forEach(section => hide(section, locked || section.dataset.walletPanel !== wallet));
+      const lock = find("[data-wallet-lock]");
+      hide(lock, !locked);
+      if (locked) write(find("[data-wallet-lock-title]"), (wallets.find(([key]) => key === wallet)?.[1] || "Wallet analysis") + " · Premium required");
 
       window.RI_RUG_MEMORY?.mount(
         find("[data-rug-memory-root]"),
@@ -486,7 +509,7 @@
         active === "wallets" && wallet === "rug_memory"
       );
 
-      const native = wallet === "bundlers" ? bundler : wallet === "creator" ? creator : null;
+      const native = !locked && wallet === "bundlers" ? bundler : wallet === "creator" ? creator : null;
       hide(details, !native);
       for (const item of details.querySelectorAll(":scope > details")) {
         hide(item, item !== native);
@@ -524,6 +547,14 @@
       const infoStatus = value("tokenInfoStatus");
       write(find("[data-wallet-status]"), /Token information loaded|Open this section/.test(infoStatus) || infoStatus === "—" ? "" : infoStatus);
 
+      if (!walletPremium()) {
+        if (networkSignature !== "locked") {
+          networkSignature = "locked";
+          find("[data-networks]").replaceChildren();
+          write(find('[data-from="rsaNetworkCount"]'), "—");
+        }
+        return;
+      }
       const network = id("insiderNetworks");
       const records = [...network?.querySelectorAll(".ri-network-v2") || []].map((node, index) => [
         `Network ${String(index + 1).padStart(2, "0")}`,
@@ -802,6 +833,12 @@
         hide(pumpLink, false);
         pumpLink.style.removeProperty("display");
       }
+      if (creator) {
+        const allowed = walletPremium();
+        hide(creator.querySelector("[data-creator-lock]"), allowed);
+        hide(id("riDeveloperHistory"), !allowed);
+        hide(creator.querySelector(".ri-dev-sold"), !allowed);
+      }
       updateWallets();
       updateProject();
     }
@@ -824,6 +861,17 @@
         select("premium", key);
         if (window.RI_PREMIUM?.getSelectedTool() !== key) original.click();
       }
+    });
+
+    document.addEventListener("ri:premium-change", () => {
+      if (!walletPremium()) {
+        kolRequest?.abort();
+        kolRequest = undefined;
+        kolLoadedFor = undefined;
+        renderKol(null);
+      }
+      if (active === "wallets") selectWallet(wallet);
+      update();
     });
 
     new MutationObserver(update).observe(root, {
