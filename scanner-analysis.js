@@ -157,7 +157,6 @@
         </div>
 
         <div data-wallet-panel="kol" hidden>
-          <div class="rsa-kol-head">        <div data-wallet-panel="kol" hidden>
           <div class="rsa-kol-head">
             <h3>KOL Holdings</h3>
             <strong data-kol-share hidden></strong>
@@ -511,13 +510,13 @@
     function updateWallets() {
       const ring = new Map([...id("tokenInfoGrid")?.querySelectorAll(".ri-overview-metric") || []].map(node =>
         [text(node.querySelector(".ri-overview-label")), node]));
-      all("[data-share]").forEach(node => {
+      all('[data-wallet-panel="distribution"] [data-share]').forEach(node => {
         const metric = ring.get(node.dataset.share);
         const share = text(metric?.querySelector(".ri-overview-ring strong"));
 
         write(node, !share || share === "—" ? "No data found" : share);
       });
-            all("[data-count]").forEach(node => {
+            all('[data-wallet-panel="distribution"] [data-count]').forEach(node => {
         const label = text(ring.get(node.dataset.count)?.querySelector("small"));
         const counts = label.match(/^([\d,]+) of ([\d,]+) holders$/);
         write(node, counts ? `${counts[1]} / ${counts[2]}` : "—");
@@ -664,7 +663,7 @@
         recent: ["Exact CA found in a public post", "Match in post"],
         pinned: ["Exact CA found in the pinned X post", "Match in pinned post"],
         pinned_cashtag: ["Exact CA found via the pinned cashtag", "Match via pinned cashtag"],
-        cashtag_unverified: ["Cashtag found in the pinned post", "Success"],
+        cashtag_unverified: ["Cashtag found in the pinned post; exact CA not verified", "Unverified"],
         not_found: ["Exact CA not found in the checked X sources", "Not found"],
         unavailable: ["The X check could not be completed", "Unavailable"],
         no_link: ["No X profile or post was linked", "No link"]
@@ -784,6 +783,14 @@
       const feeNote = text(creatorFee?.querySelector("small"));
       write(find("[data-creator-note]"), feeNote === "Selected pool" ? "" : feeNote);
 
+      // A token on another verified launch platform must not link to Pump.fun.
+      const pumpLink = id("pumpFunLink");
+      const launch = value("launchPlatform");
+      if (pumpLink && /(?:meteora|raydium|launchlab|moonshot|bonk|believe|jupiter)/i.test(launch)) {
+        hide(pumpLink, true);
+      } else if (pumpLink) {
+        hide(pumpLink, false);
+      }
       updateWallets();
       updateProject();
     }
