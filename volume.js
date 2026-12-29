@@ -466,6 +466,10 @@
       const wallets = data.wallets;
       const scope = data.scope;
       const successful = scope.pools.filter(p => p.ok).length;
+      if (Number(m.swaps) === 0) {
+        content.innerHTML = `<div class="vx-verdict"><strong>Trade history unavailable</strong><div class="vx-muted">No usable indexed swaps were returned (${successful}/${scope.pools.length} pool requests loaded). This does not mean volume is zero or trading is organic.</div><small>Refresh later to retry the trade source. Market volume elsewhere in the scanner is a separate aggregate.</small></div>`;
+        return;
+      }
 
       const span = scope.from && scope.to
         ? Math.max(
