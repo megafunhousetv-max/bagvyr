@@ -1,0 +1,54 @@
+/* RugInspect admin: isolated cosmetic layer; status and destructive-action colours stay original. */
+:root {
+  --background: #111214;
+  --panel: #1b1c1f;
+  --border: #493f36;
+  --muted: #bbb0a3;
+  --text: #f3eadf;
+  --admin-gold: #edbd82;
+}
+html body { background: radial-gradient(ellipse at top right,#34271d55,transparent 58%),#111214 !important; color: var(--text); }
+html body #dashboard .admin-content { color: var(--text); }
+html body #dashboard .admin-sidebar {
+  background: linear-gradient(160deg,#26221e,#151619) !important;
+  border-color: #5b4938 !important;
+  box-shadow: 0 7px 36px #0005;
+}
+html body #dashboard .ri-sidebar-brand, html body #dashboard .ri-sidebar-brand svg,
+html body #dashboard .admin-nav-button svg, html body #dashboard .nav-icon { color: #e9bd89; }
+html body #dashboard .admin-sidebar .admin-nav-button { color: #d3c7b9; }
+html body #dashboard .admin-sidebar .admin-nav-button:hover { background: #e8b77813; color: #fff3e0; }
+html body #dashboard .admin-sidebar .admin-nav-button.active {
+  background: linear-gradient(100deg,#4a3424,#28231f); border-color: #b48b60; color: #f9e6ce;
+}
+html body #dashboard .admin-sidebar .admin-nav-button.active::before { background: #edbd82; }
+html body .eyebrow, html body .brand span { color: #edbd82; }
+html body #dashboard .dashboard-top .eyebrow { color: #edbd82; }
+html body #dashboard #refreshButton, html body #dashboard .dashboard-top .actions button:not(#logoutButton),
+html body #loginPanel .primary { background: linear-gradient(135deg,#f6d4a7,#d49b5b); border-color: #c99b66; color: #21180f; }
+html body #dashboard #overviewSection .card, html body #dashboard #overviewSection .monthly-visitors,
+html body #dashboard #usersSection .ri-users-panel, html body .section-placeholder,
+html body #loginPanel, html body #fomoSection .card, html body #fomoSection article {
+  background: #1c1d20; border-color: #52443a; color: #f4eade;
+}
+html body #dashboard #overviewSection .card::after { border-color: #edbd8226; box-shadow: none; }
+html body #dashboard #overviewSection .card-label, html body #dashboard .muted { color: #c7b9a8; }
+html body #dashboard #overviewSection .monthly-visitors-table th,
+html body #dashboard #usersSection .ri-users-table th { background: #2b2520; color: #e2d0b8; border-color: #51463b; }
+html body #dashboard #usersSection .ri-users-scroll,
+html body #dashboard #overviewSection .monthly-visitors-scroll { background: #191a1c; border-color: #51463b; }
+html body #dashboard #usersSection .ri-users-table td,
+html body #dashboard #overviewSection .monthly-visitors-table td { border-color: #51463b; }
+html body #dashboard #usersSection tbody tr:nth-child(even) { background: #ffffff03; }
+html body #dashboard #usersSection tbody tr:hover { background: #edbd820d; }
+html body #dashboard #usersSection #usersReload,
+html body #dashboard #usersSection .ri-users-pagination button { background: #32281f; border-color: #886642; color: #f3d0a6; }
+html body #dashboard #monitoringSection .ri-monitor-scan { background: #1b1c1f; border-color: #51463b; }
+html body #dashboard #monitoringSection .ri-monitor-eyebrow { color: #edbd82; }
+html body #dashboard #monitoringSection #riMonitorContract,
+html body #dashboard :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color: #131416; border-color: #51463b; color: #f3eade;
+}
+html body #dashboard :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
+  outline-color: #edbd82;
+}
