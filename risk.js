@@ -79,6 +79,25 @@
       })[character]
     );
 
+  function renderRiskSummary(summary) {
+    const raw = String(summary || "").trim();
+    let lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if (lines.length === 1 && typeof Intl.Segmenter === "function") {
+      lines = Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(raw),
+        item => item.segment.trim()).filter(Boolean);
+    }
+    const symbols = { Risk: "🔴", Caution: "🟠", Positive: "🟢", Coverage: "ℹ️" };
+    return '<ul style="list-style:none;padding:0;margin:0;display:grid;gap:.55rem">' +
+      lines.map(line => {
+        const match = /^(Risk|Caution|Positive|Coverage):\s*(.+)$/i.exec(line);
+        if (!match) return '<li style="line-height:1.5;overflow-wrap:anywhere">' + esc(line) + '</li>';
+        const label = match[1][0].toUpperCase() + match[1].slice(1).toLowerCase();
+        return '<li style="display:flex;align-items:flex-start;gap:.5rem;line-height:1.5;overflow-wrap:anywhere">' +
+          '<span aria-hidden="true">' + symbols[label] + '</span><span><strong>' + esc(label) +
+          ':</strong> ' + esc(match[2]) + '</span></li>';
+      }).join("") + '</ul>';
+  }
+
   let ca = "";
   let version = 0;
   let quota = null;
@@ -458,12 +477,7 @@ body: JSON.stringify({
 
           <div class="ri-context__summary">
 
-            <span
-              class="ri-context__quote"
-              aria-hidden="true"
-            >“</span>
-
-            <p>${esc(result.summary)}</p>
+            ${renderRiskSummary(result.summary)}
 
           </div>
 
