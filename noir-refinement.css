@@ -1,0 +1,168 @@
+
+/* Refinements after live desktop verification; only decorative and generic action colours. */
+html { scrollbar-color: #64503a #131416; }
+html #home.hero { background-position: center, center, right center; }
+@media (max-width: 700px) {
+  html #home.hero { background-position: center, center, 72% center; }
+}
+html #scannerPage #scanner.scanner-section,
+html #trending.content-page-section {
+  background: linear-gradient(180deg,#12131535 0%,#111214d9 260px,#111214 610px),
+     linear-gradient(90deg,#111214e8,#11121480,#111214a0),
+     var(--noir-art) right top / max(100%,1000px) auto no-repeat, #111214 !important;
+}
+html #scannerPage.ri-results-mode #scanner.scanner-section {
+  background: linear-gradient(90deg,#101113ee,#10111370,#10111330),
+    var(--noir-art) right 34% / cover no-repeat, #101113 !important;
+}
+html #scannerPage .scanner-heading .eyebrow {
+  background: #e8b7780c; border-color: #ad8155; color: #edbd82;
+}
+html .scanner-footer { color: #b1a69a !important; }
+html #scannerPage .loading-section, html #scannerPage .message-box:not(.error-box) {
+  background: #1b1b1ee8; border-color: #51463b;
+}
+html .site-footer { background: #121315 !important; border-color: #493c30; color: #bfb4a6; }
+html .site-footer .footer-logo { filter: grayscale(1) brightness(1.3); }
+html .site-footer a:hover { color: #edbd82; }
+html #about.content-page-section, html #premium.content-page-section, html #account.content-page-section {
+  background: linear-gradient(180deg,#11121470,#111214 450px),
+    var(--noir-art) right top / max(100%,1000px) auto no-repeat, #111214;
+}
+/* Recent searches: retain original score colouring and all click targets. */
+html .rh .rh-premium { border-color: #806344; color: #f0c48e; }
+html .rh .rh-card { background: linear-gradient(145deg,#222124,#17181b); border-color: #4a423a; }
+html .rh .rh-card:hover { border-color: #d7a671; }
+html .rh .rh-avatar { background: #322922; border-color: #69523b; color: #edbd82; }
+html .rh .rh-score strong { background: #19191b; border-color: #55483c; }
+html .rh .rh-ca { background: #111215; border-color: #4c4136; color: #d6c6b3; }
+html .rh .rh-empty { border-color: #62503c; color: #cdbfae; }
+/* Branding and common token controls; risk score and risk signals remain semantic. */
+html #resultsSection .ri-token-header-v2 .token-image-wrapper,
+html #resultsSection .ri-token-header-v2 .token-symbol,
+html #resultsSection .ri-token-header-v2 #tokenAge,
+html #resultsSection .ri-token-header-v2 #tokenContract,
+html #resultsSection .ri-token-header-v2 .ri-header-copy,
+html #resultsSection .ri-token-header-v2 .ri-header-refresh {
+  background: #1c1c1f; border-color: #50463c; color: #e2d4c3;
+}
+html #resultsSection .ri-token-header-v2 .ri-header-copy:hover,
+html #resultsSection .ri-token-header-v2 .ri-header-refresh:hover,
+html #resultsSection .ri-token-header-v2 .ri-header-copy.is-copied {
+  background: #362c22; border-color: #d1a26d; color: #f3cb99;
+}
+html #resultsSection .ri-token-header-v2 .ri-share-analysis {
+  background: linear-gradient(135deg,#f6d4a7,#d49b5b); border-color: #e6b37b; color: #21180f;
+}
+html #resultsSection .ri-token-header-v2 .ri-share-analysis:hover { background: #ffdfb4; }
+html #resultsSection .ri-token-header-v2 .token-links a { color: #e3c49e; }
+html #resultsSection .ri-token-header-v2 .token-links a svg { color: #edbd82; }
+html #resultsSection #riBondingStatus { background: linear-gradient(135deg,#242124,#18191b); border-color: #51463b; }
+html #resultsSection #riBondingStatus .ri-bonding__icon { background: #30271f; border-color: #7d613f; color: #edbd82; }
+html #resultsSection #riBondingStatus .ri-bonding__track { background: #514338; }
+html #resultsSection #riBondingStatus .ri-bonding__track > span { background: linear-gradient(90deg,#c28d50,#edbd82); }
+html #resultsSection #riScannerAnalysis .rsa-tools button svg,
+html #resultsSection #riScannerAnalysis .rsa-head > svg,
+html #resultsSection #riScannerAnalysis .rsa-heading > svg,
+html #resultsSection #riScannerAnalysis .rsa-metrics dt svg { color: #edbd82; }
+html #resultsSection #riScannerAnalysis .rsa-table,
+html #resultsSection #riScannerAnalysis :is(.modern-holder-table-wrapper,.connections-table-wrapper,.ri-bundlers-table-wrap),
+html #resultsSection #riScannerAnalysis :is(.ri-analysis-accordion,.ri-info-card,.ri-highlight-card,.ri-overview-holder-details,.creator-card,.creator-connections-card,.early-card,.exit-analysis-card,.transactions-section,.connection-transactions-panel) {
+  border-color: #4b4239;
+}
+html #resultsSection #riScannerAnalysis :is(.ri-analysis-accordion,.ri-info-card,.ri-highlight-card,.ri-overview-holder-details,.creator-card,.creator-connections-card,.early-card,.transactions-section,.connection-transactions-panel) { background: #1b1c1f; }
+html #resultsSection #riScannerAnalysis :is(.modern-holder-table,.creator-connections-table,.ri-bundlers-table) tbody tr:hover { background: #edbd820b; }
+html #resultsSection #riScannerAnalysis .ri-fees-grid article { background: #1e1e21; border-color: #4f463c; }
+html #resultsSection #riScannerAnalysis :is(.ri-context__link,.ri-context__button,.ri-context__social,.creator-solscan-modern,.ri-info-reload,.ri-bundler-copy) { background: #1c1c1f; border-color: #51463b; color: #e6c6a0; }
+html #resultsSection #riScannerAnalysis .ri-context__main-icon,
+html #resultsSection #riScannerAnalysis .ri-context__social-icon { color: #edbd82; border-color: #6b543c; background: #33291e; }
+/* Rug Memory cards and wallet graph. Edge and status colours are unchanged. */
+html #riScannerAnalysis .rm-root :is(.rm-ai-card,.rm-card,.rm-status) {
+  background: #1b1c1f; border-color: #4b4239; color: #f3eae0;
+}
+html #riScannerAnalysis .rm-root .rm-metric { background: #252326; border-color: #51463b; }
+html #riScannerAnalysis .rm-root .rm-graph { background: radial-gradient(ellipse at center,#372b211c,#151619); border-color: #54473a; }
+html #riScannerAnalysis .rm-root .rm-node,
+html #riScannerAnalysis .rm-root .rm-holding-detail { background: #222124; border-color: #745a40; color: #f5eadc; }
+html #riScannerAnalysis .rm-root .rm-node.rm-center { border-color: #edbd82; background: #392e23; box-shadow: 0 0 17px #e8b77825; }
+html #riScannerAnalysis .rm-root .rm-button { background: #2a2520; border-color: #6b543c; color: #f1d4b0; }
+html #riScannerAnalysis .rm-root .rm-button:hover { border-color: #edbd82; }
+html #riScannerAnalysis .rm-root .rm-table { border-color: #4c4339; }
+html #riScannerAnalysis .rm-root .rm-table thead { background: #2f2923; color: #e5d2ba; }
+html #riScannerAnalysis .rm-root .rm-wallet-button { color: #f1e7db; }
+html #riScannerAnalysis .rm-root .rm-selected { background: #352b21; }
+html #riScannerAnalysis .rm-root a { color: #edbd82; }
+/* Embedded analysis and Premium features. Native warnings, values and dots remain intact. */
+html body #riPremiumRoot.ri-embedded-tools { background: #161719; border-color: #4c4339; }
+html body #riPremiumRoot :is(.rp-card,.rp-master,.rp-token-summary,.lab-card,.sm-card,.sm-summary-card,.sm-wrap) {
+  background: #1c1c1f; border-color: #4c4339; color: #f3eae0;
+}
+html body #riPremiumRoot :is(.ri-embedded-access,.sm-chain,.sm-chain-v2,.sm-periods) { background: #201e1c; border-color: #655039; color: #e6c09a; }
+html body #riPremiumRoot :is(input,select) { background: #121315; border-color: #51463b; color: #f5eee4; }
+html body #riPremiumRoot button.ri-embedded-tab { background: #232124; border-color: #52443a; color: #d8cbbd; }
+html body #riPremiumRoot button.ri-embedded-tab:hover,
+html body #riPremiumRoot button.ri-embedded-tab.is-selected,
+html body #riPremiumRoot .sm-periods button[aria-pressed="true"] { background: #493421; border-color: #bd8f5d; color: #ffe0ba; }
+html body #riPremiumRoot :is(.rp-token-search button,#labRun,.sm-refresh,.sm-analyze,.rp-link) { background: #32281f; border-color: #8d6a46; color: #f5c995; }
+html body #riPremiumRoot .sm-heading { background: linear-gradient(125deg,#2c251f,#1b1c1f); border-color: #ad8155; }
+html body #riPremiumRoot .sm-summary-icon, html body #riPremiumRoot .sm-avatar { background: #33291f; border-color: #75593c; color: #edbd82; }
+html body #riPremiumRoot .sm-table :is(th,td) { border-bottom-color: #51463b; }
+html body #riPremiumRoot .sm-table tbody tr:hover { background: #edbd820a; }
+html #vxRoot { background: linear-gradient(145deg,#222124,#17181b); border-color: #5b4b3b; box-shadow: 0 8px 26px #0004; color: #f1e9de; }
+html #vxRoot .vx-box { background: #232124; border-color: #4f463c; }
+html #vxRoot button { background: #32281f; border-color: #755c40; color: #f1d2ac; }
+html #vxRoot .vx-note { border-color: #51463b; }
+html #vxRoot .vx-split { background: #4a4138; }
+html #lab .lab-card { background: #1b1c1f; border-color: #4c4339; }
+html #lab input, html #lab select { background: #131416; border-color: #51463b; color: #f5eee4; }
+/* Trending: neutralise general UI, keep performance and risk colours. */
+html #trending #trendingRoot .ri-trend-tab[aria-selected="true"]::after { background: #edbd82 !important; }
+html #trending #trendingRoot :is(.ri-trend-copy,.ri-trend-row-analyze,.ri-trend-analyze) { background: #28231f; border-color: #72583e; color: #f0cd9e; }
+html #trending #trendingRoot :is(.ri-trend-copy,.ri-trend-row-analyze,.ri-trend-analyze):hover { background: #3b2e23; border-color: #be935e; }
+html #trending #trendingRoot .ri-inspected-launch-bar { background: #29231d; border-color: #66513b; }
+html #home .ri-home-ad, html #trending #trendingRoot .ri-trend-ad { background: linear-gradient(135deg,#27231f,#17181a); border-color: #8c6b44; }
+html #home .ri-home-ad::before { background: linear-gradient(110deg,transparent,#edbd821c,transparent); }
+html #home .ri-home-ad .ri-trend-icon { background: #28231e; border-color: #9c7b52; }
+html #home .ri-home-ad .ri-trend-icon::after { background: #edbd8226; }
+html #home .ri-home-ad-action, html #trending #trendingRoot .ri-trend-ad .ri-trend-analyze { background: linear-gradient(135deg,#f6d4a7,#d49b5b); color: #21180f; border-color: #d7a36f; }
+html #home .ri-holder-banner, html .ri-holder-banner { background: #201d1a; border-color: #987549; }
+html .ri-holder-banner .ri-holder-banner-icon { background: #33281e; border-color: #775a3a; color: #edbd82; }
+/* Trade card: preserve Buy/Sell colours, and don't alter functional disabled states. */
+html :is(.rt-field input,.rt-field strong,.rt-wallet-address,.rt-wallet-option,.rt-wallet-mark,.rt-notice) { background: #1a1b1e; border-color: #54463b; color: #f0e2d2; }
+html .rt-wallet-dialog { background: linear-gradient(145deg,#242124,#151619); border-color: #6b543d; }
+html .rt-wallet-option:hover { background: #342b23; border-color: #d2a46d; }
+/* Premium informational page and account surfaces. */
+html #riPremiumInfo .rpi-hero, html #riPremiumInfo .rpi-access,
+html #riPremiumInfo .rpi-telegram, html #riPremiumInfo .rpi-bot-guide,
+html #riPremiumInfo .rpi-contract { background: #1d1c1f; border-color: #5c4d3e; }
+html #riPremiumInfo .rpi-eyebrow, html #riPremiumInfo .rpi-crown { color: #edbd82; }
+html #riPremiumInfo .rpi-icon { background: #33291f; border-color: #74583c; color: #edbd82; }
+html #riPremiumInfo .rpi-feature { border-color: #4d4238; }
+html #riPremiumInfo .rpi-contract strong, html #riPremiumInfo .rpi-contract-live code { color: #f0d7b8; }
+html #riPremiumInfo .rpi-contract-copy, html #riPremiumInfo .rpi-telegram-link { background: #33291f; border-color: #ad8155; color: #f6d4a7; }
+html #riAccountRoot .ra-eyebrow, html #riAccountRoot .ra-intro li::before { background: #312820; border-color: #7b5d3e; color: #edbd82; }
+html #riAccountRoot :is(.ra-card,.ra-columns > .ra-card:last-child) { background: linear-gradient(145deg,#222124,#17181b); border-color: #50453a; box-shadow: 0 8px 36px #0004; }
+html #riAccountRoot :is(.ra-tabs,input,.ra-tools span) { background: #141518; border-color: #51463b; color: #f3e9dd; }
+html #riAccountRoot :is(button,a):not(.ra-primary):not(.ra-text) { background: #292420; border-color: #75593d; color: #f1d2ac; }
+html #riAccountRoot .ra-primary, html #riAccountRoot .ra-tabs .ra-selected { background: linear-gradient(135deg,#f6d4a7,#d49b5b); border-color: #d8a56e; color: #21180f; box-shadow: none; }
+html #riAccountRoot .ra-text { color: #edbd82; }
+html #riAccountRoot :is(button,a):hover { border-color: #edbd82; }
+html #about :is(.ri-about-card,.ri-about-how,.ri-about-cta) { background: #1b1c1f; border-color: #51463b; }
+html #about :is(.ri-about-eyebrow,.ri-about-icon,.ri-about-step-icon,.ri-about-step-number) { background: #33291f; border-color: #755b40; color: #edbd82; }
+/* Floating AI and support components. */
+html #rii-launch, html #riSupportWidget #riSupportLaunch {
+  background: #211d1a; border-color: #c59a69; color: #f4d0a4;
+  box-shadow: 0 8px 28px #0006, 0 0 14px #edbd8215;
+}
+html #riSupportWidget #riSupportLaunch:hover { background: #34291e; }
+html .rii-panel, html #riSupportWidget #riSupportPanel { background: #17181b; border-color: #6a533b; color: #f6efe5; }
+html .rii-head { background: radial-gradient(ellipse at 75% 0%,#4a342326,transparent 65%),#1d1c1e; }
+html :is(.rii-history,.rii-compose) { background: #18191c; border-color: #50453a; }
+html :is(.rii-btn,.rii-context,.rii-message,.rii-studio .rii-pill,.rii-rule,.rii-admin-unlimited) { background: #232124; border-color: #54463b; color: #e5d6c4; }
+html .rii-message.rii-user { background: #33291f; border-color: #81613e; }
+html .rii-orb { background: #34291f; border-color: #8a6743; box-shadow: 0 0 28px #edbd821c; }
+html .rii-history-item .rii-selected { background: #35291f; border-color: #c79966; color: #edbd82; }
+html .rii-primary { background: #edbd82 !important; color: #21180f !important; }
+html .rii-compose textarea, html #riSupportWidget :is(input,select,textarea) { background: #131416; border-color: #51463b; color: #f6efe5; }
+html #riSupportWidget .ri-s-attach { border-color: #72593e; color: #dfc7a8; }
+html #riSupportWidget #riSupportSend { background: #edbd82; color: #21180f; }
