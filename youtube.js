@@ -22,7 +22,8 @@
 
   const idPattern = /^[\w-]{11}$/;
   const names = { views: 'Views', engagedViews: 'Engaged views', subscribersGained: 'Subs gained' };
-  let owner, data, page = 1, generation = 0, pending, detailsPending;
+  const refreshAge = 5 * 60 * 1000;
+  let owner, data, page = 1, generation = 0, pending, detailsPending, loadedAt = 0;
 
   panel.innerHTML = `
 <style>
@@ -80,6 +81,8 @@
 #youtubeSection table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}
 #youtubeSection th,#youtubeSection td{padding:7px 8px;border-bottom:1px solid var(--edge);text-align:left}
 #youtubeSection th{color:var(--muted);font-size:12px}
+#youtubeSection .yt-count-note{display:block;font-size:11px;margin-top:3px}
+#youtubeSection .yt-table-note{margin-top:7px;line-height:1.45}
 #youtubeSection .yt-video{display:flex;align-items:center;gap:8px;text-align:left}
 #youtubeSection .yt-thumb{width:38px;height:46px;object-fit:cover;border-radius:5px;flex:none;background:#3b2b1d}
 #youtubeSection .yt-top .yt-thumb{width:58px;height:78px}
@@ -153,16 +156,17 @@
       </select>
       <select id="ytOrder" aria-label="Sort videos">
         <option value="recent">Newest first</option>
-        <option value="views">Most views</option>
-        <option value="averageViewPercentage">Avg. viewed</option>
+        <option value="views">Most total views</option>
+        <option value="averageViewPercentage">Avg. viewed (period)</option>
       </select>
     </div>
   </div>
+  <p class="yt-muted yt-table-note">Totals are the latest available YouTube video counts. Period metrics use the selected Analytics window and may arrive later. — means unavailable, not zero.</p>
   <div class="yt-scroll">
     <table>
       <thead><tr>
-        <th>Video</th><th>Status</th><th>Views</th><th>Engaged</th>
-        <th>Avg. viewed</th><th>Likes</th><th>Comments</th><th>Subs gained</th>
+        <th>Video</th><th>Status</th><th>Views · total</th><th>Engaged · period</th>
+        <th>Avg. viewed · period</th><th>Likes · total</th><th>Comments · total</th><th>Subs gained · period</th>
       </tr></thead>
       <tbody id="ytVideos"></tbody>
     </table>
@@ -228,6 +232,15 @@
     </svg>`;
   }
 
+  function totalMetric(total, period) {
+    return `${number(total)}<small class="yt-count-note">Period: ${number(period)}</small>`;
+  }
+
+  function sortMetric(v, key) {
+    const value = key === 'views' ? v.lifetime?.views : v.period?.[key];
+    return value != null && Number.isFinite(Number(value)) ? Number(value) : -1;
+  }
+
   function renderRows() {
     const q = $('ytSearch').value.trim().toLowerCase();
     const status = $('ytVisibility').value;
@@ -237,21 +250,22 @@
 
     list.sort((a, b) => order === 'recent'
       ? String(b.scheduledAt ?? b.publishedAt).localeCompare(String(a.scheduledAt ?? a.publishedAt))
-      : (b.period?.[order] ?? -1) - (a.period?.[order] ?? -1));
+      : sortMetric(b, order) - sortMetric(a, order));
 
     const pages = Math.max(1, Math.ceil(list.length / 10));
     page = Math.min(page, pages);
     const offset = (page - 1) * 10;
     $('ytVideos').innerHTML = list.slice(offset, offset + 10).map(v => {
       const p = v.period ?? {};
+      const t = v.lifetime ?? {};
       return `<tr>
         <td><button class="yt-video yt-plain" type="button" data-video="${escape(v.id)}">
           ${thumbnail(v.thumbnail)}
           <span>${escape(v.title)}<br><small>${clock(v.scheduledAt ?? v.publishedAt)}</small></span>
         </button></td>
-        <td>${badge(v.status)}</td><td>${number(p.views)}</td><td>${number(p.engagedViews)}</td>
-        <td>${percent(p.averageViewPercentage)}</td><td>${number(p.likes)}</td>
-        <td>${number(p.comments)}</td><td>${number(p.subscribersGained)}</td>
+        <td>${badge(v.status)}</td><td>${totalMetric(t.views, p.views)}</td><td>${number(p.engagedViews)}</td>
+        <td>${percent(p.averageViewPercentage)}</td><td>${totalMetric(t.likes, p.likes)}</td>
+        <td>${totalMetric(t.comments, p.comments)}</td><td>${number(p.subscribersGained)}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="8">No videos to show.</td></tr>';
 
@@ -294,7 +308,7 @@
 
     const topShort = ranked.find(v => v.isShort);
     const best = topShort ?? ranked[0];
-    $('ytTopTitle').textContent = topShort ? 'Top Short' : 'Top video';
+    $('ytTopTitle').textContent = topShort ? 'Top Short · period' : 'Top video · period';
 
     $('ytTop').innerHTML = best
       ? `<button class="yt-video yt-plain" type="button" data-video="${escape(best.id)}">
@@ -330,7 +344,7 @@
     return result;
   }
 
-  async function load() {
+  async function load(keepExisting = false) {
     if (!owner || panel.hidden) return;
     const current = ++generation;
     pending?.abort();
@@ -338,9 +352,12 @@
     if ($('ytDialog').open) $('ytDialog').close();
 
     pending = new AbortController();
-    data = null;
-    page = 1;
-    render();
+    if (keepExisting !== true || !data) {
+      data = null;
+      loadedAt = 0;
+      page = 1;
+      render();
+    }
     $('ytMessage').textContent = 'Loading YouTube…';
     $('ytRefresh').disabled = true;
 
@@ -348,14 +365,17 @@
       const result = await request({}, pending.signal);
       if (current !== generation) return;
       data = result;
+      loadedAt = Date.now();
       render();
-      $('ytMessage').textContent = result.scope === 'channel'
+      const notice = result.scope === 'channel'
         ? 'Overview: all channel videos. A separate Shorts report is unavailable for this period.'
         : result.analyticsAvailable
           ? 'Analytics reports may arrive with a delay.'
           : 'Some Analytics reports are unavailable.';
+      $('ytMessage').textContent = notice + ' Last fetched: ' + clock(loadedAt) + '.';
     } catch (error) {
-      if (current === generation) $('ytMessage').textContent = error.message;
+      if (current === generation) $('ytMessage').textContent = error.message +
+        (data && loadedAt ? ' Showing previous data from ' + clock(loadedAt) + '.' : '');
     } finally {
       if (current === generation) $('ytRefresh').disabled = false;
     }
@@ -376,7 +396,7 @@
         ${card('Watch time', hours(p.estimatedMinutesWatched))}
         ${card('Avg. view', p.averageViewDuration == null ? '—' : number(p.averageViewDuration) + ' s')}
         ${card('Avg. viewed', percent(p.averageViewPercentage))}
-        ${card('Lifetime views', number(v.lifetime.views))}
+        ${card('Lifetime views', number(v.lifetime?.views))}
       </div>`;
 
     $('ytDialogTitle').textContent = v.title;
@@ -397,8 +417,8 @@
     }
   }
 
-  $('ytRefresh').onclick = load;
-  $('ytDays').onchange = load;
+  $('ytRefresh').onclick = () => load(true);
+  $('ytDays').onchange = () => load();
   $('ytSeries').onchange = () => { $('ytChart').innerHTML = chart(data?.daily, $('ytSeries').value); };
   $('ytPrev').onclick = () => { page--; renderRows(); };
   $('ytNext').onclick = () => { page++; renderRows(); };
@@ -422,9 +442,18 @@
     if (button) void openVideo(button.dataset.video);
   });
 
+  function refreshIfStale() {
+    if (owner && !panel.hidden && !document.hidden && !$('ytDialog').open &&
+        !$('ytRefresh').disabled && (!data || Date.now() - loadedAt >= refreshAge)) {
+      void load(!!data);
+    }
+  }
+
   document.addEventListener('bagvyr:admin-section', event => {
-    if (event.detail.section === 'youtube' && !data && !$('ytRefresh').disabled) void load();
+    if (event.detail.section === 'youtube') refreshIfStale();
   });
+  document.addEventListener('visibilitychange', refreshIfStale);
+  setInterval(() => { if (data) refreshIfStale(); }, 60000);
 
   function bind() {
     const client = window.BAGVYR_ADMIN_CLIENT;
@@ -438,6 +467,7 @@
       detailsPending?.abort();
       if ($('ytDialog').open) $('ytDialog').close();
       data = null;
+      loadedAt = 0;
       page = 1;
       $('ytMessage').textContent = '';
       $('ytRefresh').disabled = false;
