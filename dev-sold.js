@@ -5,7 +5,7 @@
 
   const API = "https://bagvyr-api.megafunhousetv.workers.dev/api/dev-sold";
   const MAX_TRANSACTIONS = 1000;
-  const COMPLETE_HISTORY_THRESHOLD = 500;
+  const MAX_RETRIES = 3;
   const PAGE_SIZE = 100;
   const mounted = new WeakMap();
   const address = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -107,8 +107,9 @@
       <div class="ds-head">
         <div>
           <div class="ds-title"><h3>Dev Sold</h3><span class="ds-badge">PREMIUM</span></div>
-          <p class="ds-caption">Sales of this token from the creator wallet.</p>
+          <p class="ds-caption">Detected Pump.fun and PumpSwap sales from the creator wallet. Other platforms may not be covered.</p>
         </div>
+        <div class="ds-actions"><button type="button" data-retry hidden>Retry scan</button></div>
       </div>
       <p class="ds-status" data-status role="status">Checking Premium access…</p>
       <div data-result hidden>
@@ -160,9 +161,7 @@
       const progress = decimal.format(checked) + " wallet " + (checked === 1 ? "transaction" : "transactions") + " checked";
       const result = rows.length
         ? decimal.format(rows.length) + (rows.length === 1 ? " sell transaction found" : " sell transactions found")
-        : !next && checked > 0 && checked <= COMPLETE_HISTORY_THRESHOLD
-          ? "Creator did not sell this token"
-          : "No sales found in the transactions checked";
+        : "No supported sales found in the transactions checked";
       const source = walletSource === "direct_mint_authority" ? " · Initial mint authority was the fee payer" : "";
       if (next && checked < MAX_TRANSACTIONS) {
         q("status").textContent = "Scanning wallet history… " + progress + " · " +
@@ -202,6 +201,7 @@
       if (busy) return;
       const { signal } = controller;
       busy = true;
+      q("retry").hidden = true;
       q("status").textContent = cursor ? "Resuming history scan…" : "Scanning creator wallet history…";
       let pageCursor = cursor;
 
@@ -223,6 +223,9 @@
             } catch (error) {
               if (signal.aborted || !root.isConnected) return;
               if (error.locked || error.permanent) throw error;
+              if (attempt >= MAX_RETRIES) {
+                throw Object.assign(new Error("Data source unavailable after automatic retries. You can retry manually."), { retryable: true });
+              }
               const retrySeconds = Math.min(60, 2 ** Math.min(attempt + 1, 6));
               q("status").textContent = "Data source temporarily unavailable · Retrying in " +
                 retrySeconds + "s · " + decimal.format(checked) + " transactions checked so far.";
@@ -267,11 +270,16 @@
           q("status").textContent = checked
             ? "History incomplete · " + decimal.format(checked) + " transactions checked. " + error.message
             : error.message;
+          q("retry").hidden = !error.retryable;
         }
       } finally {
         if (!signal.aborted && root.isConnected) busy = false;
       }
     }
+
+    q("retry").addEventListener("click", () => {
+      if (!busy && userId && root.isConnected) void read(checked > 0 ? next : null);
+    });
 
     function start() {
       if (!root.isConnected) return;
@@ -294,6 +302,7 @@
           controller.abort();
           controller = new AbortController();
           busy = false;
+          q("retry").hidden = true;
           next = null;
           records.clear();
           root.querySelector("tbody").replaceChildren();
