@@ -338,7 +338,7 @@ function renderEarlyRows(rows) {
 
         const timeout = setTimeout(
           () => controller.abort(),
-          180000
+          420000
         );
 
         button.disabled = true;
@@ -367,6 +367,7 @@ function renderEarlyRows(rows) {
           let balancesComplete = true;
           let labelChecksComplete = true;
 
+          let continuationRequests = 0;
           for (let batch = 0; batch < 3; batch++) {
             if (
               controller.signal.aborted ||
@@ -390,6 +391,13 @@ function renderEarlyRows(rows) {
             );
 
             const chunk = await response.json();
+            if (response.status === 202 && chunk?.success === true && chunk.contract === mint && chunk.status === "pending") {
+              if (++continuationRequests > 6) throw new Error("Launch history is still being indexed. Click Load token to resume.");
+              message.textContent = "Continuing verified launch history… (" + continuationRequests + "/6)";
+              await new Promise(resolve => setTimeout(resolve, Math.max(1000, Math.min(5000, Number(chunk.retry_after_ms) || 2000))));
+              batch--;
+              continue;
+            }
 
             if (
               !response.ok ||
