@@ -54,6 +54,32 @@
   let expiryTimer;
   let controller;
   let quickRetries = 0;
+  const snapshots = new Map();
+  const FRESH_MS = 90000, RETAIN_MS = 600000;
+  function usable(data) {
+    if (!data || data.success !== true || data.contract !== ca) return false;
+    const age = Date.now() - Date.parse(data.fetched_at || "");
+    if (!Number.isFinite(age) || age < -60000) return false;
+    if (data.status === "migrated") return ADDRESS.test(data.migrated_pool || "");
+    if (age > RETAIN_MS) return false;
+    return data.status === "migration_pending" ||
+      (data.status === "bonding" && typeof data.progress_percent === "number" &&
+       Number.isFinite(data.progress_percent) && data.progress_percent >= 0 && data.progress_percent <= 100);
+  }
+  function remember(data) {
+    if (!usable(data)) return false;
+    const previous = snapshots.get(ca);
+    if (usable(previous) && Date.parse(previous.fetched_at) > Date.parse(data.fetched_at)) return false;
+    if (snapshots.size >= 100 && !snapshots.has(ca)) snapshots.delete(snapshots.keys().next().value);
+    snapshots.set(ca, data);
+    return true;
+  }
+  function restore() {
+    const data = snapshots.get(ca);
+    if (!usable(data)) return false;
+    render(data);
+    return true;
+  }
 
   function root() {
     let element =
@@ -94,16 +120,16 @@
   }
 
   function showPlatform(element) {
-    if (!launchPlatform) return false;
-
+    const names = { raydium_launchlab: "Raydium LaunchLab", pump_fun: "Pump.fun", pumpfun: "Pump.fun", meteora: "Meteora" };
+    const platform = names[launchPlatform.toLowerCase()] || launchPlatform || "Launch status";
     element.dataset.state = "platform";
     element.setAttribute("aria-busy", "false");
     element.title = "";
     element.innerHTML = `
       <span class="ri-bonding__icon">${clock}</span>
       <div class="ri-bonding__content">
-        <strong>${esc(launchPlatform)}</strong>
-        <small>Launch platform · bonding status unavailable</small>
+        <strong>${esc(platform)}</strong>
+        <small>Launch status unavailable · retrying automatically</small>
       </div>
     `;
     element.hidden = false;
@@ -171,7 +197,8 @@
     if (
       !Number.isFinite(fetched) ||
       age < -60000 ||
-      (!verifiedMigration && age > 90000) ||
+      data.contract !== ca ||
+      (!verifiedMigration && age > RETAIN_MS) ||
       (data.status === "migrated" && !verifiedMigration)
     ) {
       if (element.dataset.state !== "migrated" &&
@@ -299,6 +326,11 @@
     element.dataset.state = data.status;
     element.innerHTML = body;
     element.hidden = false;
+    if (!verifiedMigration && age >= FRESH_MS) {
+      const note = document.createElement("small");
+      note.textContent = "Last verified " + new Date(fetched).toLocaleTimeString() + " · refreshing";
+      element.querySelector(".ri-bonding__content")?.append(note);
+    }
 
     element.title = verifiedMigration
       ? "Migration verified " + new Date(fetched).toLocaleString()
@@ -307,9 +339,10 @@
     if (!verifiedMigration) {
       expiryTimer = setTimeout(
         () => {
-          if (!showPlatform(element)) element.hidden = true;
+          if (age < FRESH_MS && usable(data)) render(data);
+          else showPlatform(element);
         },
-        Math.max(1, 90000 - age)
+        Math.max(1, (age < FRESH_MS ? FRESH_MS : RETAIN_MS) - age)
       );
     }
   }
@@ -365,7 +398,7 @@
           encodeURIComponent(ca),
 
         {
-          signal: active.signal
+          signal: active.signal, cache: "no-store"
         }
       );
 
@@ -394,7 +427,8 @@
         );
       }
 
-      render(data);
+      if (!remember(data) && !restore()) throw new Error("Launch status incomplete.");
+      else if (snapshots.get(ca) === data) render(data);
       if (["bonding", "migrated", "migration_pending"].includes(root()?.dataset.state)) {
         quickRetries = 0;
       }
@@ -408,7 +442,8 @@
       ) {
         const element = root();
 
-        if (
+        if (restore()) { /* retain verified snapshot */ }
+        else if (
           element?.dataset.state ===
           "loading" &&
           !showPlatform(element)
@@ -540,7 +575,7 @@
 
     if (!element) return;
 
-    showLoading();
+    if (!restore()) showLoading();
 
     void refresh(current);
   }
