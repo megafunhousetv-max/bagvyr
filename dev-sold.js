@@ -173,8 +173,11 @@
           (rows.length ? result + " so far" : "No sales found yet");
       } else {
         const coverage = next ? "Scan limit reached" : "Available history scanned";
-        q("status").textContent = coverage + " · " + progress + " · " + result + source;
+        q("status").textContent = rows.length
+          ? coverage + " · " + progress + " · " + result + source
+          : checked > 0 ? "No dev sells found in scanned history." : "No wallet history could be verified.";
       }
+      root.querySelector(".ds-caption").hidden = !rows.length && !(next && checked < MAX_TRANSACTIONS);
       root.querySelector(".ds-metrics").hidden = !rows.length;
 
       if (updateRows) {
@@ -206,6 +209,7 @@
       if (busy) return;
       const { signal } = controller;
       busy = true;
+      root.querySelector(".ds-caption").hidden = false;
       q("retry").hidden = true;
       q("status").textContent = cursor ? "Resuming history scan…" : "Scanning creator wallet history…";
       let pageCursor = cursor;
