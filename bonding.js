@@ -56,11 +56,15 @@
   let quickRetries = 0;
   const snapshots = new Map();
   const FRESH_MS = 90000, RETAIN_MS = 600000;
+  function verifiedMigration(data) {
+    return data?.status === "migrated" && (ADDRESS.test(data.migrated_pool || "") ||
+      (data.migration_verified === true && data.source === "Solana LaunchLab PoolState" && ADDRESS.test(data.launch_pool || "")));
+  }
   function usable(data) {
     if (!data || data.success !== true || data.contract !== ca) return false;
     const age = Date.now() - Date.parse(data.fetched_at || "");
     if (!Number.isFinite(age) || age < -60000) return false;
-    if (data.status === "migrated") return ADDRESS.test(data.migrated_pool || "");
+    if (data.status === "migrated") return verifiedMigration(data);
     if (age > RETAIN_MS) return false;
     return data.status === "migration_pending" ||
       (data.status === "bonding" && typeof data.progress_percent === "number" &&
@@ -72,10 +76,15 @@
     if (usable(previous) && Date.parse(previous.fetched_at) > Date.parse(data.fetched_at)) return false;
     if (snapshots.size >= 100 && !snapshots.has(ca)) snapshots.delete(snapshots.keys().next().value);
     snapshots.set(ca, data);
+    // Keep only the most recent public launch snapshot across a page reload.
+    try { sessionStorage.setItem("ri-launch-status-last-v2", JSON.stringify(data)); } catch {}
     return true;
   }
   function restore() {
-    const data = snapshots.get(ca);
+    let data = snapshots.get(ca);
+    if (!usable(data)) {
+      try { const saved = JSON.parse(sessionStorage.getItem("ri-launch-status-last-v2") || "null"); if (usable(saved)) data = saved; } catch {}
+    }
     if (!usable(data)) return false;
     render(data);
     return true;
@@ -190,16 +199,14 @@
     const age =
       Date.now() - fetched;
 
-    const verifiedMigration =
-      data.status === "migrated" &&
-      ADDRESS.test(data.migrated_pool || "");
+    const migrationVerified = verifiedMigration(data);
 
     if (
       !Number.isFinite(fetched) ||
       age < -60000 ||
       data.contract !== ca ||
-      (!verifiedMigration && age > RETAIN_MS) ||
-      (data.status === "migrated" && !verifiedMigration)
+      (!migrationVerified && age > RETAIN_MS) ||
+      (data.status === "migrated" && !migrationVerified)
     ) {
       if (element.dataset.state !== "migrated" &&
           !showPlatform(element)) element.hidden = true;
@@ -221,11 +228,13 @@
       const progress =
         data.progress_percent;
 
-      const subtitle =
-        data.quote_symbol
-          ? "Paired with " +
-            data.quote_symbol
-          : "Launch progress";
+      const funding = data.progress_basis === "quote_fundraising";
+      const subtitle = funding
+        ? (data.quote_symbol ? data.quote_symbol + " funding target" : "Funding target")
+        : data.quote_symbol ? "Paired with " + data.quote_symbol : "Launch progress";
+      const base = funding && typeof data.base_sold_percent === "number" &&
+        Number.isFinite(data.base_sold_percent) && data.base_sold_percent >= 0 && data.base_sold_percent <= 100
+        ? '<small>Curve allocation sold: ' + data.base_sold_percent.toFixed(2) + '%</small>' : "";
 
       body = `
         <span class="ri-bonding__icon">
@@ -236,7 +245,7 @@
 
           <div class="ri-bonding__row">
             <strong>
-              Bonding curve
+              ${funding ? "Bonding curve · funding" : "Bonding curve"}
               <i aria-hidden="true"></i>
             </strong>
 
@@ -265,7 +274,7 @@
               style="width:${progress}%"
             ></span>
           </div>
-
+          ${base}
         </div>
       `;
 
@@ -326,17 +335,17 @@
     element.dataset.state = data.status;
     element.innerHTML = body;
     element.hidden = false;
-    if (!verifiedMigration && age >= FRESH_MS) {
+    if (!migrationVerified && age >= FRESH_MS) {
       const note = document.createElement("small");
       note.textContent = "Last verified " + new Date(fetched).toLocaleTimeString() + " · refreshing";
       element.querySelector(".ri-bonding__content")?.append(note);
     }
 
-    element.title = verifiedMigration
+    element.title = migrationVerified
       ? "Migration verified " + new Date(fetched).toLocaleString()
       : "Provider snapshot checked " + new Date(fetched).toLocaleTimeString();
 
-    if (!verifiedMigration) {
+    if (!migrationVerified) {
       expiryTimer = setTimeout(
         () => {
           if (age < FRESH_MS && usable(data)) render(data);
