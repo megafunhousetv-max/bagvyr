@@ -636,14 +636,16 @@
             "Tested: " + (claim?.action || "Public feature"),
             "Observed: " + (claim?.evidence || "Visible result")
           ].filter(Boolean).join(" · "),
-          "Observed"
+          typeof claim?.evidence === "string" && claim.evidence.trim() ? "Verified" : "Observed"
         ],
         access_required: [
           "Test requires sign-in or a wallet connection",
           "Access required"
         ],
         placeholder: ["Website only presents a launch placeholder", "No public function shown"],
-        report: ["Opened a public verdict or report preview", "Observed"],
+        report: claim?.scannerResult === true
+          ? ["Live public scanner tested with the exact token CA · analysis result returned", "Verified"]
+          : ["Opened a public verdict or report preview", "Report preview observed"],
         redirect: ["Site attempted to redirect to " + (claim?.host || "another domain"), "Redirect observed"],
         wallet: ["The claim flow asks for a wallet connection", "Requires wallet"],
         recovery_prompt: ["A visible field asks for a recovery phrase or private key", "Phishing risk"],
@@ -656,6 +658,13 @@
         browser_unavailable: ["The browser test service could not complete the check", "Unavailable"],
         no_site: ["No public project website was found", "No website"]
       }[claim?.kind] || ["Waiting for project verification", "Not checked"];
+
+      const claimBadge = claimStatus[1] === "Verified" ? document.createElement("span") : claimStatus[1];
+      if (typeof claimBadge !== "string") {
+        claimBadge.textContent = "✓ Verified";
+        claimBadge.style.cssText = "color:#91e9ba;font-weight:650;white-space:nowrap;";
+        claimBadge.title = "The stated public functionality produced an observed result; not a token safety guarantee.";
+      }
 
       const match = {
         bio: ["Exact CA found in the X bio", "Match in bio"],
@@ -703,7 +712,7 @@
                 "Browser check: " + claimStatus[0]
               ].join(" | ")
             : claimStatus[0],
-          claimStatus[1],
+          claimBadge,
           link(
             claim?.url || verified?.website,
             claim?.kind === "report"
