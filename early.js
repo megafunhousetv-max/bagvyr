@@ -99,7 +99,7 @@
       ) === true;
 
     const amount = value =>
-      value === null
+      value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) || Number(value) < 0
         ? "—"
         : new Intl.NumberFormat("en-US", {
             maximumFractionDigits: 6
@@ -269,7 +269,7 @@ function renderEarlyRows(rows) {
     );
 
     held.title =
-      item.current_tokens === null
+      item.current_tokens == null
         ? "Balance unavailable"
         : item.current_tokens +
           " · checked " +
@@ -491,10 +491,12 @@ renderEarlyRows(data.rows);
 
           message.textContent =
             (String(data.coverage || "").startsWith("meteora_pool:")
-              ? "First buyers in " + data.coverage.slice("meteora_pool:".length) + " pool"
-              : data.symbol || "Token") +
+              ? "First buyers in " + data.coverage.slice("meteora_pool:".length) + " pool only (original launch not verified)"
+              : data.coverage === "raydium_launchlab_verified_curve"
+                ? "Raydium LaunchLab · verified curve buys"
+                : data.symbol || "Token") +
             " · " +
-            data.count +
+            (data.total_count ?? data.count) +
                         "/50 wallets · updated " +
             new Date(
               data.fetched_at
