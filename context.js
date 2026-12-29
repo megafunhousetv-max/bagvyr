@@ -436,12 +436,14 @@
     const valid = analysis?.metric === "market_cap_usd" &&
       typeof analysis.summary === "string" && analysis.summary.trim();
     const label = valid ? analysis.label : "MC unavailable";
-    const color = label === "MC rising" ? "#8ee4bb" : label === "MC falling" ? "#ffca76" : "inherit";
-    const emoji = label === "MC rising" ? "📈" : label === "MC falling" ? "📉" : "📊";
+    const severe = ["Early MC collapse", "Rapid MC collapse", "Pump-and-dump-like pattern"].includes(label);
+    const warning = label === "Unusual volume pattern" || label === "Volatile MC";
+    const color = severe ? "#f5a09a" : warning || label === "MC falling" ? "#ffca76" : label === "MC rising" ? "#8ee4bb" : "inherit";
+    const emoji = severe ? "⚠️" : warning ? "🔎" : label === "MC rising" ? "📈" : label === "MC falling" ? "📉" : "📊";
     const heading = valid && analysis.ai_interpreted ? "AI Market Movement" : "Market Movement";
     return `
       <section aria-label="Market Movement"
-        style="border-top:1px solid rgba(151,213,186,.2);margin-top:12px;padding-top:12px">
+        style="border-top:1px solid rgba(203,166,115,.22);margin-top:12px;padding-top:12px">
         <h4 style="margin:0 0 6px;font-size:inherit;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           ${heading}
           <span style="color:${color};font-weight:500">${emoji} ${escape(label)}</span>
