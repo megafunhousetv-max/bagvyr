@@ -50,6 +50,40 @@
     }
     output.append(node("p","Sampled data. Percentages are lower bounds from verified token accounts at the saved slot, not necessarily full balances. Shared funding and same-slot buying do not prove bundling or common ownership.","muted"));
   }
+  function renderCollection(p){
+    const c=p.collection;
+    if(!c||typeof c!=="object"||Array.isArray(c))return;
+    const source=v=>v==="alchemy"?"Alchemy":v==="helius"?"Helius":"Unavailable";
+    const diagnostic=node("div",undefined,"rm-admin-output");
+    diagnostic.id="rmGroupCollectionDiagnostics";
+    diagnostic.append(node("h4","Latest manual refresh · diagnostics"));
+    const summary=node("div",undefined,"rm-admin-metrics");
+    summary.append(metric("Wallets selected",count(c.requested_wallets)+" / "+count(p.observed_group_wallets)),
+      metric("Discovery failed",count(c.discovery_failed)),
+      metric("No positive candidates",count(c.discovery_empty)),
+      metric("Wallets capped at 2 accounts",count(c.discovery_limited)),
+      metric("Accounts selected",count(c.requested_accounts)),
+      metric("Accounts omitted at final read",count(c.omitted_accounts)),
+      metric("Wallets verified this refresh",count(c.covered_wallets)),
+      metric("Final snapshot source",source(c.source)));
+    diagnostic.append(summary);
+    const rateLimited=Array.isArray(c.rate_limited_providers)
+      ? ["alchemy","helius"].filter(v=>c.rate_limited_providers.includes(v)).map(source).join(", ")||"None reported"
+      : "Unavailable";
+    diagnostic.append(node("p","Provider calls: Alchemy "+count(c.calls?.alchemy)+" · Helius "+count(c.calls?.helius)+". Rate-limited: "+rateLimited+".","muted"),
+      node("p",p.fallback_configured===true?"Alchemy primary; Helius fallback configured.":p.fallback_configured===false?"Alchemy primary; Helius fallback not configured for this pilot.":"Provider configuration unavailable.","muted"));
+    const explanation={
+      no_verified_candidates:"Discovery produced no usable positive candidates in this attempt. Failed or empty discovery is not proof of zero holdings.",
+      final_snapshot_unavailable:"Candidates were found, but a coherent finalized snapshot could not be verified.",
+      no_verified_holdings:"The finalized read did not return any eligible positive balances. This does not establish zero holdings.",
+      verified_lower_bound:"Verified positive balances are lower bounds from selected accounts at one finalized slot; not necessarily complete balances."
+    };
+    diagnostic.append(node("p",Object.hasOwn(explanation,c.status)?explanation[c.status]:"Collection outcome unavailable.","muted"),
+      node("p","Counts describe this refresh, not the previously saved group snapshot below. Missing values are not zero.","muted"));
+    // A previous attempt must never be shown as the latest one.
+    if(!p.report||p.report.success!==true)output.replaceChildren();
+    output.prepend(diagnostic);output.hidden=false;
+  }
   async function run(action){
     if(busy||panel.hidden||$("dashboard")?.hidden)return;
     const value=mint.value.trim();if(!valid(value)){notice.textContent="Enter a Solana token mint.";return}
@@ -57,6 +91,7 @@
     if(!config?.url||!config?.publishableKey||!client){notice.textContent="Admin session unavailable.";return}
     const n=++generation;control(true);controller=new AbortController();const local=controller;
     const timer=setTimeout(()=>local.abort(),65000);
+    $("rmGroupCollectionDiagnostics")?.remove();
     notice.textContent=action==="refresh"?"Verifying balances in one finalized snapshot…":"Loading saved group report…";
     try{
       const {data,error}=await client.auth.getSession();
@@ -69,14 +104,19 @@
       const p=await res.json().catch(()=>null);
       if(n!==generation||mint.value.trim()!==value)return;
       if(p?.report?.success===true)render(p.report);
+      if(action==="refresh"&&p?.collection)renderCollection(p);
       if(!res.ok||p?.success!==true){
         if(p?.error==="REFRESH_COOLDOWN"){notice.textContent="Refresh cooldown. Try after "+date(p.next_allowed_at)+".";return}
-        if(p?.collection){notice.textContent="No new verified balances saved. Existing snapshot retained. "+(p.fallback_configured?"Backup available.":"Alchemy only; backup not configured for this pilot.");return}
+        if(action==="refresh"&&p?.collection){
+          const outcomes={no_verified_candidates:"No usable positive candidates found.",final_snapshot_unavailable:"Finalized snapshot unavailable.",no_verified_holdings:"No eligible positive balances verified."};
+          const outcome=Object.hasOwn(outcomes,p.collection.status)?outcomes[p.collection.status]:"No new verified balances saved.";
+          notice.textContent=outcome+" Previously saved balances were not replaced by this attempt.";return;
+        }
         throw Error(p?.error||"SERVICE_UNAVAILABLE");
       }
       if(action==="report"){render(p);notice.textContent="Saved report loaded. No provider requests made.";}
       else if(p.status==="no_group_members")notice.textContent="No recorded group members to refresh.";
-      else if(p.status==="refresh_saved")notice.textContent="Saved "+count(p.stored?.holdings_saved)+" wallet snapshots; "+count(p.stored?.holdings_skipped)+" retained. "+(p.fallback_configured?"Alchemy primary, Helius backup.":"Alchemy primary; backup not configured for this pilot.");
+      else if(p.status==="refresh_saved")notice.textContent="Saved "+count(p.stored?.holdings_saved)+" wallet snapshots; "+count(p.stored?.holdings_skipped)+" skipped by storage checks. See refresh diagnostics below.";
       else throw Error("SERVICE_UNAVAILABLE");
     }catch(e){
       if(n===generation){
