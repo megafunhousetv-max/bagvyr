@@ -428,14 +428,40 @@
   function renderTwoHop(data) {
     report.hidden=false;report.replaceChildren(el("h3","Two-hop funding paths"));
     report.append(el("p","Uses only stored, verified SOL transfers. No new scan or provider request is started.","muted"));
-    if(data.status==="root_budget_exceeded") {
-      report.append(el("p","This address exceeds the safe report budget (200 links or 5,000 evidence rows). No two-hop paths were evaluated. Use the direct funding report for available evidence."));return;
+    const fmt=v=>wholeNumber(v)?v.toLocaleString("en-US"):"—";
+    const bounded=data.status==="root_budget_exceeded";
+    if(bounded) {
+      const sample=data.sampled_fallback;
+      if(data.fallback_status!=="sampled"||sample?.report_version!=="two_hop_sample_v1"||
+          sample.wallet!==data.wallet||sample.complete_history!==false||
+          !Array.isArray(sample.paths)||!Array.isArray(sample.intermediates)) {
+        report.append(el("p","This address exceeds the safe report budget (200 links or 5,000 evidence rows). No two-hop paths were evaluated. "+
+          (data.fallback_status==="rate_limited"?"The bounded sample was rate limited; try again later.":"The bounded sample is unavailable.")));
+        return;
+      }
+      data=sample;
+      report.append(el("p","Large wallet · bounded sample"));
+      report.append(el("p","The full report exceeded its safe budget. The figures below describe only a limited sample of stored transactions, not the wallet's full history.","muted"));
     }
     if(data.status!=="sampled"||!Array.isArray(data.paths)||!Array.isArray(data.intermediates))throw new Error("INVALID_DATABASE_RESPONSE");
     const cards=el("div",undefined,"rm-admin-metrics");
-    cards.append(summaryCard("Direct recipients observed",data.first_hop_wallets),summaryCard("Intermediates reviewed",data.expanded_intermediates+" / "+data.sampled_first_hop),summaryCard("Two-hop paths found",data.listed_paths),summaryCard("Unique destinations",data.unique_destinations));
-    report.append(cards);
-    if(data.skipped_intermediates>0)report.append(el("p",data.skipped_intermediates+" intermediary address(es) skipped due to coverage or report budget.","muted"));
+    if(bounded) {
+      cards.append(summaryCard("Verified transfers in sample",fmt(data.root_verified_transfers)),
+        summaryCard("Unique recipients in sample",fmt(data.sampled_first_hop_wallets)),
+        summaryCard("Intermediates reviewed",fmt(data.expanded_intermediates)),
+        summaryCard("Paths listed",fmt(data.listed_paths)));
+      report.append(cards,el("p","Root candidate rows: "+fmt(data.root_candidates_examined)+" / 100 · "+
+        (data.root_sample_capped===true?"sample limit reached":"no additional candidate detected within the stored records")+
+        " · Unique listed destinations: "+fmt(data.listed_unique_destinations),"muted"));
+      if(data.intermediates.length) report.append(table(["Reviewed intermediary","Sampled outgoing SOL from root","Verified onward transfers","Onward candidate limit"],
+        data.intermediates.map(c=>[addressLink(c.wallet),exact(c.sampled_sol),fmt(c.child_verified_transfers),
+          c.child_sample_capped===true?"Reached":c.child_sample_capped===false?"Not reached":"Unknown"])));
+      if(data.path_list_capped===true) report.append(el("p","More sample paths exist than the 30 displayed.","muted"));
+    } else {
+      cards.append(summaryCard("Direct recipients observed",data.first_hop_wallets),summaryCard("Intermediates reviewed",data.expanded_intermediates+" / "+data.sampled_first_hop),summaryCard("Two-hop paths found",data.listed_paths),summaryCard("Unique destinations",data.unique_destinations));
+      report.append(cards);
+      if(data.skipped_intermediates>0)report.append(el("p",data.skipped_intermediates+" intermediary address(es) skipped due to coverage or report budget.","muted"));
+    }
     if(data.paths.length) {
       const rows=data.paths.slice(0,30).map((p,i)=>{
         const route=el("div",undefined,"rm-admin-proofs"); route.append(el("strong","Path "+(i+1)),addressLink(data.wallet),el("span","↓"),addressLink(p.intermediate),el("span","↓"),addressLink(p.destination));
@@ -445,7 +471,10 @@
       });
       report.append(table(["Observed address path","First transfer","Later transfer","Time gap"],rows));
     } else report.append(el("p","No chronological two-hop paths found in the reviewed sample."));
-    report.append(el("p","Coverage: up to 3 direct recipients by recorded outgoing SOL, 10 counterparties per eligible intermediary, and 3 saved transaction samples per pair. This is not exhaustive. Chronological transfers do not establish that the same funds moved, common ownership, wrongdoing, or a confirmed bundle.","muted"));
+    report.append(el("p",(bounded
+      ?"Coverage: up to 100 root candidates ordered by recipient and transaction, 3 intermediaries ranked within that sample, and 30 onward candidates each. Not a global top-wallet ranking. "
+      :"Coverage: up to 3 direct recipients by recorded outgoing SOL, 10 counterparties per eligible intermediary, and 3 saved transaction samples per pair. ")+
+      "This is not exhaustive. Chronological transfers do not establish that the same funds moved, common ownership, wrongdoing, or a confirmed bundle.","muted"));
   }
   async function run(action,reveal=false) {
     if (busy || panel.hidden || $("dashboard")?.hidden) return;
