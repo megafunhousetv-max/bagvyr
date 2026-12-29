@@ -466,6 +466,7 @@
       const wallets = data.wallets;
       const scope = data.scope;
       const successful = scope.pools.filter(p => p.ok).length;
+      const fallback = scope.fallback === true && scope.usd_estimated === true;
       if (Number(m.swaps) === 0) {
         content.innerHTML = `<div class="vx-verdict"><strong>Trade history unavailable</strong><div class="vx-muted">No usable indexed swaps were returned (${successful}/${scope.pools.length} pool requests loaded). This does not mean volume is zero or trading is organic.</div><small>Refresh later to retry the trade source. Market volume elsewhere in the scanner is a separate aggregate.</small></div>`;
         return;
@@ -502,7 +503,7 @@
         <div class="vx-verdict">
           <strong>${escape(data.summary)}</strong>
           <div class="vx-muted">
-            ${count(m.swaps)} observed pool swaps ·
+            ${count(m.swaps)} ${fallback ? "verified DAMM v2 swaps" : "observed pool swaps"} ·
             ${successful}/${scope.pools.length} pools loaded ·
             ${span.toFixed(1)} min observed span
           </div>
@@ -510,7 +511,7 @@
         </div>
 
         <div class="vx-metrics">
-          ${metric("Observed pool volume", money(m.volume))}
+          ${metric(fallback ? "Estimated USD volume" : "Observed pool volume", money(m.volume))}
           ${metric("Unique addresses", count(m.unique_addresses))}
           ${metric("Top 5 volume share", percent(m.top5_share))}
           ${metric("Addresses with patterns", count(m.flagged_addresses))}
@@ -670,19 +671,17 @@
           →
           ${scope.to ? escape(time(scope.to)) : "—"}<br>
           ${scope.partial
-            ? "Partial result: at least one selected pool failed to load.<br>"
+            ? "Partial result: some transactions or pool requests could not be included.<br>"
             : ""}
-          Up to 300 recent records per selected pool.
-          This is not a complete 24-hour report.
-          Other pools and gaps between fetched trades are not covered.<br>
-          Pool swap legs are counted separately: routed transactions can
-          contain multiple swaps. Addresses are provider-attributed and
-          do not necessarily represent distinct people.<br>
+          ${fallback
+            ? "Backup: up to 50 finalized transactions in each of up to two Meteora pools. Only isolated, verified DAMM v2 swaps with matching historical quote-price candles are included. USD amounts are estimates from net pool vault transfers; size-based patterns are disabled. Unverified trader identities are omitted.<br>"
+            : "Up to 300 recent records per selected pool. Pool swap legs are counted separately: routed transactions can contain multiple swaps. Addresses are provider-attributed.<br>"}
+          This is not a complete 24-hour report. Other pools and gaps are not covered. Addresses need not represent distinct people.<br>
           Unattributed volume: ${escape(money(m.unattributed_volume))}.
           Funding links and current token balances are not assessed.<br>
           Patterns can also arise from arbitrage or legitimate automated trading.
           They are not proof of wash trading.<br>
-          Source: GeckoTerminal · Snapshot:
+          Source: ${escape(data.source || "GeckoTerminal")} · Snapshot:
           ${escape(time(data.fetched_at))}
         </div>
       `;
