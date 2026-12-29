@@ -507,3 +507,12 @@ html body #trending #trendingRoot .ri-trend-ad:hover .ri-trend-analyze { box-sha
 
 /* Green remains a semantic indication of verified/positive results. */
 html body #resultsSection #riScannerAnalysis [data-tone="ok"] { color:#35efb6 !important; }
+
+/* Account portfolio: preserve verified wallet and action-state colours. */
+html body [aria-label="RugInspect account"] :is(.rt-connected-brand,.rt-portfolio-token-icon,.rt-account-icon) { background:#322a23 !important;border-color:#785c42 !important;color:#edbd82 !important; }
+html body [aria-label="RugInspect account"] :is(.rt-connected-balance,.rt-portfolio-overview) { border-color:#51463b !important; }
+html body [aria-label="RugInspect account"] :is(.rt-account-label,.rt-small,.rt-muted) { color:#bdb2a5 !important; }
+html body #rtHoldingsRoot .rt-holding-row td { background:#222124 !important;border-color:#51463b !important; }
+html body #rtHoldingsRoot .rt-holding-row:hover td { background:#302920 !important; }
+html body #rtHoldingsRoot .rt-portfolio-table th { color:#bdb2a5 !important; }
+@media(max-width:700px){html body #rtHoldingsRoot .rt-portfolio-table-wrap { overflow-x:auto;max-width:100%; } html body #rtHoldingsRoot { min-width:0;max-width:100%; }}
