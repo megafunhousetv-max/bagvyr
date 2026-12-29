@@ -68,3 +68,27 @@ html #dashboard #rugMemoryAdminSection .rm-admin-actions .primary { background: 
 html #dashboard #rugMemoryAdminSection :is(th,td) { border-color: #51463b; }
 html #dashboard #rugMemoryAdminSection th { background: #2b2520; color: #e2d0b8; }
 html #dashboard :is(#riReturningCard,#riLaunchAdmin) { background: #1c1d20; border-color: #51463b; }
+
+/* Late-injected admin modules: isolate cosmetic surfaces from status indicators. */
+html body #dashboard #supportSection :is(.rs-ticket,.rs-detail),
+html body #dashboard #telegramSection :is(.tg-card,.tg-preview),
+html body #dashboard #aiTemplateSection .ai-card,
+html body #dashboard #riiSection :is(.rii-rule,.rii-btn:not(.rii-primary)) {
+  background:#222124 !important;border-color:#51463b !important;color:#f3eadf !important;
+}
+html body #dashboard #supportSection .rs-ticket:hover,
+html body #dashboard #supportSection .rs-ticket.active,
+html body #dashboard #supportSection .rs-ticket[aria-selected="true"] { background:#392c21 !important;border-color:#886642 !important; }
+html body #dashboard #premiumSection .dh-primary,
+html body #dashboard #rugMemoryAdminSection .primary,
+html body #dashboard #telegramSection .tg-send,
+html body #dashboard #riiSection .rii-primary { background:linear-gradient(135deg,#f6d4a7,#d49b5b) !important;border-color:#c99b66 !important;color:#21180f !important; }
+html body #dashboard #overviewSection .monthly-visitors-current { background:#edbd820c !important; }
+html body #dashboard #overviewSection .ri-month-status--current { background:#edbd821c !important;color:#edbd82 !important;border-color:#886642 !important; }
+html body #dashboard #overviewSection .ri-return-icon { background:#32281f !important;border-color:#68523e !important;color:#edbd82 !important; }
+@media(max-width:700px) {
+  html body #dashboard .admin-content { min-width:0;max-width:100%; }
+  html body #dashboard .admin-section { min-width:0;max-width:100%; }
+  html body #dashboard :is(.rm-admin-output,.ri-users-scroll,.monthly-visitors-scroll) { max-width:100%;overflow-x:auto; }
+  html body #dashboard :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) { min-width:0;max-width:100%;font-size:16px; }
+}
