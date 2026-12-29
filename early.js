@@ -504,7 +504,7 @@ renderEarlyRows(data.rows);
             (
               data.history_complete
                 ? ""
-                : " · History scan limit reached; list is partial."
+                : " · Launch history coverage is partial."
             ) +
             (
               data.balances_complete
