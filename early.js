@@ -392,8 +392,11 @@ function renderEarlyRows(rows) {
 
             const chunk = await response.json();
             if (response.status === 202 && chunk?.success === true && chunk.contract === mint && chunk.status === "pending") {
-              if (++continuationRequests > 6) throw new Error("Launch history is still being indexed. Click Load token to resume.");
-              message.textContent = "Continuing verified launch history… (" + continuationRequests + "/6)";
+              if (++continuationRequests > 6) throw new Error("Launch history is still being indexed. Resume to continue from saved progress.");
+              const progress = Number.isSafeInteger(chunk.pages_scanned) && Number.isSafeInteger(chunk.verified_buyers_found)
+                ? " · " + chunk.pages_scanned + " pages · " + chunk.verified_buyers_found + "/50 verified buyers"
+                : "";
+              message.textContent = "Continuing verified launch history… (" + continuationRequests + "/6)" + progress;
               await new Promise(resolve => setTimeout(resolve, Math.max(1000, Math.min(5000, Number(chunk.retry_after_ms) || 2000))));
               batch--;
               continue;
@@ -536,6 +539,12 @@ message.textContent =
     : error.name === "AbortError"
       ? "Request timed out. Click Load token to retry."
       : error.message;
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "lab-btn";
+            retry.textContent = "Resume scan";
+            retry.addEventListener("click", () => { if (!current && active()) form.requestSubmit(); }, {once: true});
+            message.append(document.createTextNode(" "), retry);
           }
 
         } finally {
