@@ -107,21 +107,21 @@
       <div class="ds-head">
         <div>
           <div class="ds-title"><h3>Dev Sold</h3><span class="ds-badge">PREMIUM</span></div>
-          <p class="ds-caption">Detected Pump.fun and PumpSwap sales from the creator wallet. Other platforms may not be covered.</p>
+          <p class="ds-caption">Verified Pump.fun, PumpSwap and Raydium LaunchLab sells. Other observed swaps are labeled separately. Available history may be incomplete.</p>
         </div>
         <div class="ds-actions"><button type="button" data-retry hidden>Retry scan</button></div>
       </div>
       <p class="ds-status" data-status role="status">Checking Premium access…</p>
       <div data-result hidden>
         <div class="ds-metrics">
-          <div><span>Tokens sold</span><strong data-total>—</strong></div>
+          <div><span>Detected token outflow</span><strong data-total>—</strong></div>
           <div><span>Share of current supply</span><strong data-share>—</strong></div>
-<div><span>Sell transactions</span><strong data-count>—</strong></div>
-          <div><span>Last sell</span><strong data-time>—</strong></div>
+<div><span>Detected transactions</span><strong data-count>—</strong></div>
+          <div><span>Last detected</span><strong data-time>—</strong></div>
         </div>
         <div class="ds-scroll" data-table hidden>
           <table>
-            <thead><tr><th>Time</th><th>Tokens sold</th><th>Received</th><th>Evidence</th><th>Transaction</th></tr></thead>
+            <thead><tr><th>Time</th><th>Token outflow</th><th>Received</th><th>Evidence</th><th>Transaction</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -159,15 +159,20 @@
       q("time").textContent = rows[0]?.block_time ? clock.format(rows[0].block_time * 1000) : "Unavailable";
 
       const progress = decimal.format(checked) + " wallet " + (checked === 1 ? "transaction" : "transactions") + " checked";
+      const verifiedCount = rows.filter(row => row.evidence === "decoded_sell").length;
+      const likelyCount = rows.filter(row => row.evidence === "observed_swap").length;
       const result = rows.length
-        ? decimal.format(rows.length) + (rows.length === 1 ? " sell transaction found" : " sell transactions found")
+        ? decimal.format(verifiedCount) + (verifiedCount === 1 ? " verified sell" : " verified sells") +
+          (likelyCount ? " · " + decimal.format(likelyCount) + (likelyCount === 1 ? " likely swap" : " likely swaps") : "")
         : "No supported sales found in the transactions checked";
-      const source = walletSource === "direct_mint_authority" ? " · Initial mint authority was the fee payer" : "";
+      const source = walletSource === "direct_mint_authority" ? " · Initial mint authority was the fee payer" :
+        walletSource === "verified_launchlab_creation" ? " · Creator recorded in LaunchLab creation" :
+        walletSource === "configured_launchlab_creator" ? " · Configured official LaunchLab creator" : "";
       if (next && checked < MAX_TRANSACTIONS) {
         q("status").textContent = "Scanning wallet history… " + progress + " · " +
           (rows.length ? result + " so far" : "No sales found yet");
       } else {
-        const coverage = next ? "Scan limit reached" : "History scan complete";
+        const coverage = next ? "Scan limit reached" : "Available history scanned";
         q("status").textContent = coverage + " · " + progress + " · " + result + source;
       }
       root.querySelector(".ds-metrics").hidden = !rows.length;
@@ -182,7 +187,7 @@
           cell(tr, amount(sale.sold_raw, sale.decimals, compact));
           cell(tr, sale.proceeds_complete && Array.isArray(sale.received) && sale.received.length
             ? sale.received.map(r => amount(r.raw, r.decimals) + " " + r.unit).join(" + ") : "Unavailable");
-          cell(tr, sale.evidence === "observed_swap" ? "Likely swap" : "Verified sell");
+          cell(tr, sale.evidence === "decoded_sell" ? (sale.platform === "Raydium LaunchLab" ? "Verified sell · Raydium LaunchLab" : "Verified sell") : sale.evidence === "observed_swap" ? "Likely swap" : "Unclassified");
           const link = document.createElement("a");
           link.href = "https://solscan.io/tx/" + encodeURIComponent(sale.signature);
           link.target = "_blank";
