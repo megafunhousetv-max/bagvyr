@@ -412,53 +412,51 @@
     `;
   }
 
-  function renderContextSummary(summary) {
-    const raw = String(summary || "").trim();
-    let lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    if (lines.length === 1 && raw.length > 150 && typeof Intl.Segmenter === "function") {
-      lines = Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(raw),
-        item => item.segment.trim()).filter(Boolean);
+  function compactContextSummary(value) {
+    const clean = String(value || "").replace(/\s+/g, " ").trim();
+    if (!clean) return "";
+    const parts = typeof Intl.Segmenter === "function"
+      ? Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(clean),
+          item => item.segment.trim()).filter(Boolean)
+      : (clean.match(/[^.!?]+(?:[.!?]+|$)/g) || [clean]).map(item => item.trim()).filter(Boolean);
+    const words = value => value.split(/\s+/).length;
+    if (parts[0] && words(parts[0]) > 44) {
+      return parts[0].split(/\s+/).slice(0, 44).join(" ").replace(/[,:;.]$/, "") + "…";
     }
-    return lines.map(line =>
-      '<p style="margin:0 0 .45rem;line-height:1.55;overflow-wrap:anywhere">' + escape(line) + '</p>'
-    ).join("");
+    const combined = parts.slice(0, 2).join(" ");
+    return words(combined) <= 44 ? combined : parts[0] || "";
+  }
+
+  function renderContextSummary(summary) {
+    return '<p style="margin:0;line-height:1.55;overflow-wrap:anywhere;max-width:none">' +
+      escape(compactContextSummary(summary)) + '</p>';
   }
 
   function renderChartAnalysis(analysis) {
-    if (!analysis || typeof analysis.summary !== "string" || !analysis.summary.trim()) {
-      return "";
-    }
-
-    const colors = {
-      "Rising price": "#8ee4bb",
-      "Falling price": "#ffca76",
-      "Sharp decline": "#ff989f",
-      "Sideways / mixed": "inherit",
-      "Steady trend": "#8ee4bb",
-      "Weak momentum": "#ffca76",
-      "Sharp sell-off": "#ff989f",
-      "Mixed movement": "inherit",
-      "Limited history": "inherit"
-    };
-    const label = Object.hasOwn(colors, analysis.label) ? analysis.label : "Mixed movement";
-
+    const valid = analysis?.metric === "market_cap_usd" &&
+      typeof analysis.summary === "string" && analysis.summary.trim();
+    const label = valid ? analysis.label : "MC unavailable";
+    const color = label === "MC rising" ? "#8ee4bb" : label === "MC falling" ? "#ffca76" : "inherit";
+    const emoji = label === "MC rising" ? "📈" : label === "MC falling" ? "📉" : "📊";
+    const heading = valid && analysis.ai_interpreted ? "AI Market Movement" : "Market Movement";
     return `
-      <section aria-label="AI Market Movement"
-        style="border-top:1px solid rgba(151,213,186,.2);margin-top:14px;padding-top:12px">
-        <h4 style="margin:0 0 6px;font-size:inherit">
-          AI Market Movement
-          <span style="display:inline-block;margin-left:8px;color:${colors[label]};font-weight:500">
-            ${escape(label)}
-          </span>
+      <section aria-label="Market Movement"
+        style="border-top:1px solid rgba(151,213,186,.2);margin-top:12px;padding-top:12px">
+        <h4 style="margin:0 0 6px;font-size:inherit;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          ${heading}
+          <span style="color:${color};font-weight:500">${emoji} ${escape(label)}</span>
         </h4>
-        <p style="margin:0;line-height:1.55;overflow-wrap:anywhere">${escape(analysis.summary)}</p>
+        <p style="margin:0;line-height:1.55;overflow-wrap:anywhere">${escape(valid ? analysis.summary : "Market-cap history is unavailable.")}</p>
+        ${valid ? '<small style="display:block;margin-top:4px;opacity:.7">MC history · Binance Web3</small>' : ""}
       </section>
     `;
   }
 
   function renderResult(result) {
-    root().riChartAnalysis = result.chart_analysis && result.contract === currentCA
-      ? { ...result.chart_analysis, contract: currentCA }
+    root().riChartAnalysis = result.contract === currentCA
+      ? result.chart_analysis?.metric === "market_cap_usd"
+        ? { ...result.chart_analysis, contract: currentCA }
+        : { contract: currentCA, metric: "market_cap_usd", label: "MC unavailable", summary: "Market-cap history is unavailable." }
       : null;
     root().riProjectVerification = result.project_verification
       ? { ...result.project_verification, contract: result.contract || currentCA }
@@ -559,7 +557,7 @@
               : ""
           }
 
-          <div class="ri-context__summary">
+          <div class="ri-context__summary" style="display:block;max-width:none;width:100%">
             ${renderContextSummary(result.summary)}
           </div>
 

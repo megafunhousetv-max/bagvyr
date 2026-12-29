@@ -189,7 +189,7 @@
           <div><dt>Market collapse</dt><dd><span data-state="exitMarketCollapse">—</span></dd></div>
           <div><dt>Major exit event<small data-exit-note></small></dt><dd><span data-state="exitMajorEvent">—</span></dd></div>
         </dl><p data-market-explanation style="margin:10px 0;line-height:1.5"></p><small>On-chain activity alone does not establish fraudulent intent.</small>`)}
-        ${card("AI Market Movement",`<p data-chart-label style="font-weight:600;margin:0 0 6px">Awaiting chart analysis</p><p data-chart-description style="line-height:1.5;margin:0"></p><small data-chart-window></small>`)}
+        ${card("AI Market Movement",`<p data-chart-label style="font-weight:600;margin:0 0 6px">Waiting for MC analysis</p><p data-chart-description style="line-height:1.5;margin:0"></p><small data-chart-window></small>`)}
       </section>
       <section id="rsa-token" hidden>
         <div class="rsa-platform">${icon("supply")}<span>Launch platform</span> ${field("launchPlatform")}</div>
@@ -763,16 +763,16 @@
           : "No decline from the recorded market-cap peak was measured at the scan."
         : "A reliable peak comparison is not available for this scan.");
       const chart = context?.riChartAnalysis;
-      const matchingChart = chart?.contract === contract && typeof chart.summary === "string" && chart.summary.trim() ? chart : null;
-      const chartLabel = matchingChart?.label || "Awaiting chart analysis";
+      const matchingChart = chart?.contract === contract && chart.metric === "market_cap_usd" && typeof chart.summary === "string" && chart.summary.trim() ? chart : null;
+      const chartLabel = matchingChart?.label || "Waiting for MC analysis";
       const chartLabelOut = find("[data-chart-label]");
       write(chartLabelOut, chartLabel);
-      if (chartLabelOut) chartLabelOut.dataset.tone = /sharp/i.test(chartLabel) ? "danger" : /fall|weak/i.test(chartLabel) ? "warn" : /rising/i.test(chartLabel) ? "ok" : "neutral";
-      write(find("[data-chart-description]"), matchingChart ? matchingChart.summary : "Chart findings appear when Token Context has sufficient historical data. Unavailable data is not a neutral market signal.");
+      if (chartLabelOut) chartLabelOut.dataset.tone = /sharp/i.test(chartLabel) ? "danger" : /fall|down/i.test(chartLabel) ? "warn" : /rising/i.test(chartLabel) ? "ok" : "neutral";
+      write(find("[data-chart-description]"), matchingChart ? matchingChart.summary : "MC history appears when available.");
       const from = new Date(matchingChart?.from || "");
       const through = new Date(matchingChart?.through || "");
       write(find("[data-chart-window]"), matchingChart && Number.isFinite(from.getTime()) && Number.isFinite(through.getTime())
-        ? "Observed chart window: " + from.toLocaleString("en-GB") + " – " + through.toLocaleString("en-GB")
+        ? "MC data window: " + from.toLocaleString("en-GB") + " – " + through.toLocaleString("en-GB")
         : "");
 
       const aggregate = value("riFeeBuy") === "—" && value("riFeeSell") === "—" && value("riPoolFee") !== "—";
