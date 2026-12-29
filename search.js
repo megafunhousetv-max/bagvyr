@@ -82,7 +82,12 @@
       seen.add(ad.contract);
     }
 
-    for (const item of items) {
+    const rugi = window.RI_RUGI;
+    const official = rugi?.mint && (!text || "ruginspect".includes(text) || "rugi".includes(text));
+    const ordered = official
+      ? [items.find(item => item.contract === rugi.mint) || {contract:rugi.mint,name:"RugInspect",symbol:"RUGI",image_url:rugi.image}, ...items]
+      : items;
+    for (const item of ordered) {
       if (
         !ADDRESS.test(item.contract || "") ||
         seen.has(item.contract)
@@ -147,10 +152,14 @@
     .ri-suggest {
       margin-top: 12px;
       padding: 12px;
-      background: #061b15;
-      border: 1px solid #1e654d;
+      background: #19191c;
+      border: 1px solid #665440;
       border-radius: 16px;
       text-align: left;
+      box-shadow: 0 16px 38px #0006;
+      max-height: min(440px, 55vh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .ri-suggest[hidden] {
@@ -159,7 +168,7 @@
 
     .ri-suggest-note {
       margin: 0 0 8px;
-      color: #9bb9ad;
+      color: #b9b2a7;
       font-size: 12px;
     }
 
@@ -172,7 +181,7 @@
       border: 0;
       border-radius: 10px;
       background: transparent;
-      color: #ecfff6;
+      color: #f6efe5;
       text-align: left;
       cursor: pointer;
       font: inherit;
@@ -180,7 +189,7 @@
 
     .ri-suggest-row:hover,
     .ri-suggest-row[aria-selected="true"] {
-      background: #123c2c;
+      background: #342a20;
     }
 
     .ri-suggest-icon {
@@ -189,7 +198,7 @@
       flex: 0 0 36px;
       height: 36px;
       border-radius: 50%;
-      background: #174432;
+      background: #3e3125;
       overflow: hidden;
     }
 
@@ -214,7 +223,7 @@
     }
 
     .ri-suggest-info small {
-      color: #a8c7b8;
+      color: #b9b2a7;
       font-size: 11px;
       overflow-wrap: anywhere;
     }
@@ -465,7 +474,8 @@
       } catch {
         if (current === version) {
           render(
-            "Suggestions are unavailable. You can still paste a Solana CA."
+            "Suggestions are temporarily unavailable. You can still paste a Solana CA.",
+            combine([], [], query)
           );
         }
       }
