@@ -52,3 +52,19 @@ html body #dashboard :is(input:not([type="checkbox"]):not([type="radio"]), selec
 html body #dashboard :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
   outline-color: #edbd82;
 }
+
+/* Keep the workflow controls readable, and retain colour-coded scan statuses. */
+html #dashboard #rugMemoryAdminSection :is(.rm-admin-control-card,.rm-admin-form-card,.rm-admin-output,.rm-admin-metric) {
+  background: linear-gradient(145deg,#222124,#18191b); border-color: #51463b;
+}
+html #dashboard #rugMemoryAdminSection .rm-admin-policy { background: #171719; border-color: #5a4837; }
+html #dashboard #rugMemoryAdminSection :is(.rm-admin-policy strong,.rm-admin-metric strong) { color: #eec08b; }
+html #dashboard #rugMemoryAdminSection :is(.rm-admin-metric span,.rm-admin-history-sub) { color: #c6b9aa; }
+html #dashboard #rugMemoryAdminSection .rm-admin-actions button:not(.primary),
+html #dashboard #rugMemoryAdminSection :is(.rm-admin-history-row-actions,.rm-admin-history-pager) button,
+html #dashboard #rugMemoryAdminSection #rmAdminBackgroundRefresh,
+html #dashboard #logoutButton { background: #28231f; border-color: #68523e; color: #eedbc3; }
+html #dashboard #rugMemoryAdminSection .rm-admin-actions .primary { background: linear-gradient(135deg,#f6d4a7,#d49b5b); border-color: #c99b66; color: #21180f; }
+html #dashboard #rugMemoryAdminSection :is(th,td) { border-color: #51463b; }
+html #dashboard #rugMemoryAdminSection th { background: #2b2520; color: #e2d0b8; }
+html #dashboard :is(#riReturningCard,#riLaunchAdmin) { background: #1c1d20; border-color: #51463b; }
