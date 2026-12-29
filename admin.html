@@ -3944,6 +3944,20 @@ aria-controls="premiumSection"
       <button id="rmAdminWatchNext" type="button" disabled>Next</button>
     </div>
   </div>
+  <div id="rmGroupHoldings" class="rm-admin-output">
+    <h3>Token group holdings · pilot</h3>
+    <p class="muted">Review recorded funding or same-slot purchase groups. A manual balance refresh checks up to 10 group members without starting a history scan.</p>
+    <div class="rm-admin-field">
+      <label for="rmGroupMint">Token contract address</label>
+      <input id="rmGroupMint" maxlength="44" minlength="32" autocomplete="off" spellcheck="false" placeholder="Solana token mint">
+    </div>
+    <div class="rm-admin-actions">
+      <button id="rmGroupRead" type="button">View saved groups</button>
+      <button id="rmGroupRefresh" class="primary" type="button">Verify group holdings</button>
+    </div>
+    <p id="rmGroupNotice" role="status" aria-live="polite"></p>
+    <div id="rmGroupResult" hidden></div>
+  </div>
   <div id="rmAdminHistory" class="rm-admin-output">
     <div class="rm-admin-history-head">
       <h3>Deep scan history</h3>
@@ -8003,6 +8017,7 @@ const fields = {
 </script>
 
 <script src="admin-rugmemory.js?v=6" defer></script>
+<script src="admin-rugmemory-groups.js?v=1" defer></script>
 <script src="fomo.js?v=1"></script>
 <script src="youtube.js?v=2" defer></script>
 <script src="AI.js?v=7" defer></script>
