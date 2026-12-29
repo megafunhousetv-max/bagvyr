@@ -19,6 +19,10 @@
   const controlState = $("rmAdminBackgroundState");
   const controlMetrics = $("rmAdminBackgroundMetrics");
   const controlNotice = $("rmAdminBackgroundNotice");
+  const watchRoot=$("rmAdminWatchlist");
+  const watchList=$("rmAdminWatchList"), watchNotice=$("rmAdminWatchNotice"), watchPageLabel=$("rmAdminWatchPage");
+  const watchPrev=$("rmAdminWatchPrev"),watchNext=$("rmAdminWatchNext"),watchRefresh=$("rmAdminWatchRefresh"),watchFilter=$("rmAdminWatchFilter"),watchSave=$("rmAdminWatchSave");
+  let watchAuthUser=undefined,watchGeneration=0,watchOwner=null,watchController=null,watchBusy=false,watchReady=false,watchPage=1,watchTotal=0,watchArchived=false,watchButtons=[];
   let controlGeneration=0, controlOwner=null, controlController=null, controlBusy=false, controlEnabled=null;
   const buttons = Array.from(form.querySelectorAll("button"));
   let generation = 0, owner = null, controller = null, busy = false, bound = false;
@@ -237,6 +241,130 @@
       if(gen===historyGeneration){historyBusy=false;historyController=null;updateHistoryControls();}
     }
   }
+  function updateWatchControls(){
+    const pages=Math.max(1,Math.ceil(watchTotal/10));
+    watchPrev.disabled=watchBusy||!watchReady||watchPage<=1;
+    watchNext.disabled=watchBusy||!watchReady||watchPage>=pages;
+    watchSave.disabled=watchBusy||!watchReady;
+    watchRefresh.disabled=watchBusy;
+    watchFilter.disabled=watchBusy;
+    watchPageLabel.textContent=watchReady?"Page "+watchPage+" of "+pages+" · "+watchTotal+" wallet"+(watchTotal===1?"":"s"):"Watchlist unavailable";
+    watchButtons.forEach(b=>b.disabled=watchBusy||!watchReady);
+  }
+  function clearWatch(){
+    watchGeneration++;watchController?.abort();watchController=null;
+    watchOwner=null;watchBusy=false;watchReady=false;watchPage=1;watchTotal=0;watchArchived=false;
+    watchFilter.value="active";watchNotice.textContent="";watchList.replaceChildren();watchButtons=[];
+    updateWatchControls();
+  }
+  function useWatchWallet(entry){
+    if(busy||watchBusy||!watchReady||!b58.test(entry.wallet||""))return;
+    reset();wallet.value=entry.wallet;$("rmAdminLabel").value=entry.label||"";
+    $("rmAdminProfile").value=entry.profile_url||"";
+    form.scrollIntoView({block:"start"});notice.textContent="Saved wallet selected. Start a priority scan only if needed.";
+  }
+  function renderWatch(entries){
+    watchList.replaceChildren();watchButtons=[];
+    if(!entries.length){
+      watchList.append(el("p",watchArchived?"No archived wallets.":"No saved wallets. Enter a wallet above and select Save wallet.","muted"));return;
+    }
+    const rows=entries.map(entry=>{
+      const w=el("div",undefined,"rm-admin-history-wallet");
+      w.append(addressLink(entry.wallet));
+      if(entry.label)w.append(el("span","Private label: "+entry.label,"rm-admin-history-sub"));
+      const profile=storedProfile(entry.profile_url);if(profile)w.append(profile);
+      const status=el("div",undefined,"rm-admin-history-wallet");
+      const labels={not_queued:["Not queued","unknown"],queued:["Queued","active"],running:["Running","active"],complete:["Scan completed","complete"],failed:["Failed","failed"]};
+      const state=Object.hasOwn(labels,entry.job_status)?labels[entry.job_status]:["Unknown","unknown"];
+      status.append(el("span",state[0],"rm-admin-history-state rm-admin-history-"+state[1]));
+      if(entry.scan_mode==="backfill"||entry.scan_mode==="incremental")status.append(el("span",entry.scan_mode==="backfill"?"Historical scan":"Incremental scan","rm-admin-history-sub"));
+      const dates=el("div",undefined,"rm-admin-history-wallet");
+      dates.append(el("span",date(entry.updated_at)),el("span","Saved: "+date(entry.created_at),"rm-admin-history-sub"));
+      const actions=el("div",undefined,"rm-admin-history-row-actions");
+      const options=[["Select",()=>useWatchWallet(entry)],["Progress",()=>openStoredWallet(entry,"status")],["Funding",()=>openStoredWallet(entry,"report")],["2-hop",()=>openStoredWallet(entry,"two_hop")],
+        [watchArchived?"Restore":"Archive",()=>void watchRequest({action:"watchlist_archive",wallet:entry.wallet,archived:!watchArchived})]];
+      for(const [label,action] of options){
+        const button=el("button",label);button.type="button";button.setAttribute("aria-label",label+" for "+entry.wallet);
+        button.addEventListener("click",()=>{if(!watchBusy&&watchReady)action();});
+        watchButtons.push(button);actions.append(button);
+      }
+      return [w,status,dates,actions];
+    });
+    watchList.append(table(["Wallet","Wallet job","Updated / saved","Actions"],rows));
+  }
+  async function watchRequest(body=null,page=watchPage,archived=watchArchived){
+    if(!watchRoot||watchBusy||panel.hidden||$("dashboard")?.hidden)return;
+    const mutation=!!body;
+    if(mutation&&!watchReady)return;
+    const config=window.BAGVYR_SUPABASE,client=window.BAGVYR_ADMIN_CLIENT;
+    if(!config?.url||!config?.publishableKey||!client){clearWatch();watchNotice.textContent="Admin session unavailable.";return;}
+    const gen=++watchGeneration;
+    watchController?.abort();const local=new AbortController();watchController=local;
+    watchBusy=true;updateWatchControls();
+    const timeout=setTimeout(()=>local.abort(),20000);
+    watchNotice.textContent=mutation?"Saving watchlist change…":"Loading watchlist…";
+    let confirmed=null;
+    try{
+      const {data,error}=await client.auth.getSession();
+      if(gen!==watchGeneration)return;
+      if(error||!data?.session?.access_token||!data.session.user?.id)throw new Error("AUTH_REQUIRED");
+      if((watchAuthUser!==undefined&&watchAuthUser!==data.session.user.id)||(watchOwner&&watchOwner!==data.session.user.id)){clearWatch();watchNotice.textContent="Session changed. Refresh watchlist.";return;}
+      watchOwner=data.session.user.id;
+      const call=async input=>{
+        const result=await fetch(config.url.replace(/\/$/,"")+"/functions/v1/ri-rugmemory-deep-scan",{
+          method:"POST",headers:{apikey:config.publishableKey,Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"},
+          body:JSON.stringify(input),cache:"no-store",signal:local.signal
+        });
+        const payload=await result.json().catch(()=>null);
+        if(!result.ok||payload?.success!==true)throw new Error(payload?.error||(result.status===401?"AUTH_REQUIRED":result.status===403?"ADMIN_REQUIRED":result.status===429?"RATE_LIMITED":"SERVICE_UNAVAILABLE"));
+        return payload;
+      };
+      if(mutation){
+        const response=await call(body);
+        if(gen!==watchGeneration)return;
+        if(!response.entry||response.entry.wallet!==body.wallet||!(response.entry.archived_at===null||typeof response.entry.archived_at==="string"))throw new Error("DATABASE_REQUEST_FAILED");
+        if(body.action==="watchlist_save"){
+          archived=response.entry.archived_at!==null;page=1;
+          confirmed=archived?"Wallet updated in Archive. Restore it to the active list if needed.":"Wallet saved. No scan was started.";
+        } else {
+          if((response.entry.archived_at!==null)!==body.archived)throw new Error("DATABASE_REQUEST_FAILED");
+          confirmed=body.archived?"Wallet archived. Existing scan data is unchanged.":"Wallet restored. No scan was started.";
+        }
+      }
+      let payload=await call({action:"watchlist_list",page,archived});
+      const valid=(p,n)=>p.page===n&&p.page_size===10&&p.archived===archived&&wholeNumber(p.total)&&Array.isArray(p.entries)&&p.entries.length<=10&&p.entries.every(e=>e&&typeof e.wallet==="string"&&b58.test(e.wallet)&&(archived?typeof e.archived_at==="string":e.archived_at===null));
+      if(gen!==watchGeneration)return;
+      if(!valid(payload,page))throw new Error("DATABASE_REQUEST_FAILED");
+      const last=Math.max(1,Math.ceil(payload.total/10));
+      if(page>last){
+        page=last;payload=await call({action:"watchlist_list",page,archived});
+        if(gen!==watchGeneration)return;
+        if(!valid(payload,page)||page>Math.max(1,Math.ceil(payload.total/10)))throw new Error("DATABASE_REQUEST_FAILED");
+      }
+      watchArchiveSet(archived);watchPage=page;watchTotal=payload.total;watchReady=true;
+      renderWatch(payload.entries);watchNotice.textContent=confirmed||"";
+    }catch(error){
+      if(gen!==watchGeneration)return;
+      watchReady=false;watchList.replaceChildren();watchButtons=[];watchPage=1;watchTotal=0;
+      if(["AUTH_REQUIRED","ADMIN_REQUIRED"].includes(error.message))watchOwner=null;
+      watchNotice.textContent=confirmed?confirmed+" Refresh to see the current list.":error.message==="INVALID_REQUEST"?"Check the wallet address, label and HTTPS profile URL. Refresh before retrying.":error.name==="AbortError"?(mutation?"Change could not be confirmed. Refresh the watchlist before retrying.":"Watchlist timed out. Use Refresh."):(messages[error.message]||"Could not load or update the watchlist.")+" Refresh before retrying.";
+    }finally{
+      clearTimeout(timeout);
+      if(gen===watchGeneration){watchBusy=false;watchController=null;updateWatchControls();}
+    }
+  }
+  function watchArchiveSet(archived){watchArchived=archived;watchFilter.value=archived?"archived":"active";}
+  function saveWatchWallet(){
+    if(!watchReady||watchBusy)return;
+    const value=wallet.value.trim(), label=$("rmAdminLabel").value.trim(), profile=$("rmAdminProfile").value.trim();
+    if(!b58.test(value)||label.length>80||/[\x00-\x1f\x7f]/.test(label)||profile.length>500){
+      watchNotice.textContent="Enter a valid Solana address and optional label (max. 80 characters).";return;
+    }
+    if(profile&&!storedProfile(profile)){
+      watchNotice.textContent="Use a public HTTPS profile URL, without credentials.";return;
+    }
+    void watchRequest({action:"watchlist_save",wallet:value,label:label||null,profile_url:profile||null});
+  }
   function renderScan(data) {
     scan.hidden=false;scan.replaceChildren();
     const head=el("div",undefined,"rm-admin-history-head");
@@ -378,15 +506,24 @@
   historyPrev.addEventListener("click",()=>void loadHistory(historyPage-1));
   historyNext.addEventListener("click",()=>void loadHistory(historyPage+1));
   historyRefresh.addEventListener("click",()=>void loadHistory(1));
+  if(watchRoot){
+    watchSave.addEventListener("click",saveWatchWallet);
+    watchPrev.addEventListener("click",()=>void watchRequest(null,watchPage-1));
+    watchNext.addEventListener("click",()=>void watchRequest(null,watchPage+1));
+    watchRefresh.addEventListener("click",()=>void watchRequest(null,1,watchFilter.value==="archived"));
+    watchFilter.addEventListener("change",()=>void watchRequest(null,1,watchFilter.value==="archived"));
+    updateWatchControls();
+  }
   document.addEventListener("bagvyr:admin-section",event=>{
-    if(event.detail?.section==="rug-memory"){void loadHistory(1);void loadControl();}
-    else {reset();clearHistory();clearControl();}
+    if(event.detail?.section==="rug-memory"){void loadHistory(1);void loadControl();if(watchRoot)void watchRequest(null,1,false);}
+    else {reset();clearHistory();clearControl();if(watchRoot)clearWatch();}
   });
   function bindAuth(){
     const client=window.BAGVYR_ADMIN_CLIENT;
     if(!client||bound)return;bound=true;
     client.auth.onAuthStateChange((event,session)=>{
-      if(event==="SIGNED_OUT"||(owner&&session?.user?.id!==owner)||(historyOwner&&session?.user?.id!==historyOwner)||(controlOwner&&session?.user?.id!==controlOwner)){reset();clearHistory();clearControl();}
+      watchAuthUser=session?.user?.id??null;
+      if(event==="SIGNED_OUT"||(owner&&session?.user?.id!==owner)||(historyOwner&&session?.user?.id!==historyOwner)||(controlOwner&&session?.user?.id!==controlOwner)||(watchOwner&&session?.user?.id!==watchOwner)){reset();clearHistory();clearControl();if(watchRoot)clearWatch();wallet.value="";$("rmAdminLabel").value="";$("rmAdminProfile").value="";}
     });
   }
   window.addEventListener("bagvyr-admin-ready",bindAuth);bindAuth();updateHistoryControls();updateControlButtons();

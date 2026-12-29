@@ -3871,6 +3871,12 @@ aria-controls="premiumSection"
     #rugMemoryAdminSection .rm-admin-progress::-moz-progress-bar {background:#69e8ad;border-radius:12px}
     #rugMemoryAdminSection .rm-admin-progress-detail {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
     #rugMemoryAdminSection #rmAdminScan {background:linear-gradient(135deg,#10251c,#0b1711)}
+    #rugMemoryAdminSection .rm-admin-watch-controls {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+    #rugMemoryAdminSection .rm-admin-watch-controls label {margin:0;color:#a6c1b2}
+    #rugMemoryAdminSection .rm-admin-watch-controls select {width:auto;min-width:145px;margin:0;padding:8px 12px;color:#edf8f1;background:#0a1510;border:1px solid #355448;border-radius:8px}
+    #rugMemoryAdminSection .rm-admin-watch-controls button {width:auto;margin:0;padding:8px 12px}
+    #rugMemoryAdminSection #rmAdminWatchlist tr:hover td {background:#11271d}
+    #rugMemoryAdminSection #rmAdminWatchSave {color:#052718}
     #rugMemoryAdminSection #rmAdminHistory tr:hover td {background:#11271d}
     @media(max-width:600px){#rugMemoryAdminSection .rm-admin-form-card{padding:14px}#rugMemoryAdminSection .rm-admin-actions button{flex:1 1 100%}#rugMemoryAdminSection .rm-admin-metrics{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
   </style>
@@ -3919,6 +3925,25 @@ aria-controls="premiumSection"
   <p id="rmAdminNotice" role="status" aria-live="polite"></p>
   <div id="rmAdminScan" class="rm-admin-output" hidden></div>
   <div id="rmAdminReport" class="rm-admin-output" hidden></div>
+  <div id="rmAdminWatchlist" class="rm-admin-output">
+    <div class="rm-admin-history-head">
+      <h3>Private wallet watchlist</h3>
+      <button id="rmAdminWatchSave" class="primary" type="button" disabled>Save wallet above</button>
+    </div>
+    <p class="muted">Save the address, private label and optional unverified profile entered above. Saving updates the existing entry if present and does not start a scan.</p>
+    <div class="rm-admin-watch-controls">
+      <label for="rmAdminWatchFilter">Show</label>
+      <select id="rmAdminWatchFilter"><option value="active">Active wallets</option><option value="archived">Archived wallets</option></select>
+      <button id="rmAdminWatchRefresh" type="button">Refresh</button>
+    </div>
+    <p id="rmAdminWatchNotice" role="status" aria-live="polite"></p>
+    <div id="rmAdminWatchList"></div>
+    <div class="rm-admin-history-pager">
+      <button id="rmAdminWatchPrev" type="button" disabled>Previous</button>
+      <span id="rmAdminWatchPage" aria-live="polite">Watchlist unavailable</span>
+      <button id="rmAdminWatchNext" type="button" disabled>Next</button>
+    </div>
+  </div>
   <div id="rmAdminHistory" class="rm-admin-output">
     <div class="rm-admin-history-head">
       <h3>Deep scan history</h3>
@@ -7977,7 +8002,7 @@ const fields = {
 })();
 </script>
 
-<script src="admin-rugmemory.js?v=5" defer></script>
+<script src="admin-rugmemory.js?v=6" defer></script>
 <script src="fomo.js?v=1"></script>
 <script src="youtube.js?v=2" defer></script>
 <script src="AI.js?v=7" defer></script>
