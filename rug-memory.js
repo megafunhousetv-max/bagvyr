@@ -80,6 +80,24 @@ const css = document.createElement("style");
   color:#dcece4;
 }
 
+.rm-root .rm-ai-summary {
+  font-size:13px;
+  line-height:1.55;
+  color:#dcece4;
+  overflow-wrap:anywhere;
+}
+.rm-root .rm-ai-heading {
+  margin:12px 0 6px;
+  padding-top:10px;
+  border-top:1px solid #244e3e;
+  color:#80e7bf;
+  font-size:13px;
+  font-weight:700;
+}
+.rm-root .rm-ai-summary ul {margin:6px 0 10px;padding-left:18px;}
+.rm-root .rm-ai-summary li {margin:5px 0;}
+.rm-root .rm-ai-summary p {margin:7px 0;}
+
 .rm-root .rm-group-holding {
   color:#80e7bf;
   font-weight:600;
@@ -1374,7 +1392,7 @@ function groupPanel() {
 
     ["Same-slot groups", num(g.same_slot_group_count)],
 
-    ["Unique group wallets", num(g.unique_group_wallets)],
+    ["Listed group wallets", num(g.unique_group_wallets)],
 
     [
       "Confirmed bundles",
@@ -1402,6 +1420,26 @@ function groupPanel() {
   card.append(metrics);
 
 
+  const coverage = g.group_coverage;
+
+  if (coverage?.scope === "selected_observed_wallets_saved_verified_evidence") {
+    const n = value => Number.isSafeInteger(value) && value >= 0
+      ? num(value) : "—";
+
+    card.append(
+      el("p", "rm-muted",
+        "Reviewed " + n(coverage.reviewed_wallets) + " of " +
+        n(coverage.total_observed_wallets) + " observed wallets · " +
+        n(coverage.listed_groups) + " of " +
+        n(coverage.total_groups_in_sample) + " detected groups displayed · " +
+        n(coverage.unique_group_wallets_in_sample) + " unique wallets in detected groups."
+      ),
+      el("p", "rm-muted",
+        "Based on saved verified evidence; not a full-chain scan."
+      )
+    );
+  }
+
   const total = g.unique_group_holding;
 
   card.append(
@@ -1409,7 +1447,7 @@ function groupPanel() {
     el(
       "p",
       "rm-group-holding",
-      "Unique group holding: " +
+      "Minimum holding of listed group wallets: " +
       groupPct(total?.minimum_supply_pct)
     ),
 
@@ -1418,7 +1456,7 @@ function groupPanel() {
       "rm-muted",
       num(total?.covered_wallets) + " / " +
       num(total?.wallet_count) +
-      " wallets included in the saved snapshot. Groups may overlap."
+      " listed wallets included at the same slot. Groups may overlap; this total counts each wallet once."
     )
 
   );
@@ -1649,6 +1687,38 @@ function groupPanel() {
 }
 
 
+function renderAiSummary(value) {
+  const box = el("div", "rm-ai-summary");
+  const headings = new Set([
+    "Wallet activity", "Connections", "Bundle analysis", "RII assessment"
+  ]);
+  let bullets = null;
+
+  for (const raw of String(value).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) { bullets = null; continue; }
+
+    const heading = line.replace(/^#{1,4}\s+/, "")
+      .replace(/\*\*/g, "").replace(/:$/, "").trim();
+
+    if (headings.has(heading)) {
+      bullets = null;
+      box.append(el("h5", "rm-ai-heading", heading));
+    } else if (/^[-•]\s+/.test(line)) {
+      if (!bullets) {
+        bullets = el("ul", "");
+        box.append(bullets);
+      }
+      bullets.append(el("li", "", line.replace(/^[-•]\s+/, "").replace(/\*\*/g, "")));
+    } else {
+      bullets = null;
+      box.append(el("p", "", line));
+    }
+  }
+
+  return box;
+}
+
 function paintAiInsight() {
 
   if (!aiView) return;
@@ -1671,7 +1741,7 @@ function paintAiInsight() {
   ) {
 
     box.append(
-      el("div", "rm-ai-text", data.analysis)
+      renderAiSummary(data.analysis)
     );
 
     const when = data.generated_at
