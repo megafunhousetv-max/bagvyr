@@ -166,3 +166,30 @@ html .rii-primary { background: #edbd82 !important; color: #21180f !important; }
 html .rii-compose textarea, html #riSupportWidget :is(input,select,textarea) { background: #131416; border-color: #51463b; color: #f6efe5; }
 html #riSupportWidget .ri-s-attach { border-color: #72593e; color: #dfc7a8; }
 html #riSupportWidget #riSupportSend { background: #edbd82; color: #21180f; }
+
+/* Premium branding: recolour the existing artwork without touching markup. */
+html #riPremiumInfo {
+  --rpi-accent: #ecc08a;
+  --rpi-text: #f7efe5;
+  --rpi-muted: #c6b7a7;
+  --rpi-line: rgba(213,168,113,.27);
+}
+html #riPremiumInfo::before {
+  background: radial-gradient(ellipse at 85% 12%,rgba(170,112,54,.13),transparent 46%),
+    linear-gradient(180deg,rgba(23,22,23,.4),rgba(17,18,20,.94) 70%);
+}
+html #riPremiumInfo h1 span { background-image: linear-gradient(115deg,#ffe2b6,#d69b60); }
+html #riPremiumInfo .rpi-hero { background: transparent; }
+html #riPremiumInfo .rpi-access, html #riPremiumInfo .rpi-contract { background: transparent; }
+html #riPremiumInfo :is(.rpi-lead,.rpi-contract > span,.rpi-access p,.rpi-access .rpi-access-steps,.rpi-feature p,.rpi-telegram p) { color: #d7cabe; }
+html #riPremiumInfo :is(.rpi-contract strong,.rpi-contract-live code) { background: #211d1a; border-color: #785c40; }
+html #riPremiumInfo .rpi-crown { filter: drop-shadow(0 0 15px rgba(238,187,120,.21)); }
+html #riPremiumInfo #rpiCrownFill stop:first-child { stop-color: #edbd82; }
+html #riPremiumInfo #rpiCrownFill stop:last-child { stop-color: #51371f; }
+html #riPremiumInfo #rpiCrownEdge stop:first-child { stop-color: #fff0d6; }
+html #riPremiumInfo #rpiCrownEdge stop:nth-child(2) { stop-color: #edbd82; }
+html #riPremiumInfo #rpiCrownEdge stop:last-child { stop-color: #885d34; }
+html #riPremiumInfo .rpi-crown path[stroke="#8bffd9"] { stroke: #ffe3b7; }
+html #riPremiumInfo .rpi-crown path[stroke="#28dc9f"] { stroke: #edbd82; }
+html #riPremiumInfo :is(.rpi-contract-copy,.rpi-telegram-link):hover { background: #4a3525; color: #fff1da; }
+html #riPremiumInfo :is(.rpi-contract-copy,.rpi-telegram-link):focus-visible { outline-color: #edbd82; }
