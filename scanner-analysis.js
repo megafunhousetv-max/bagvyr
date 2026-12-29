@@ -788,8 +788,10 @@
       const launch = value("launchPlatform");
       if (pumpLink && /(?:meteora|raydium|launchlab|moonshot|bonk|believe|jupiter)/i.test(launch)) {
         hide(pumpLink, true);
+        pumpLink.style.setProperty("display", "none", "important");
       } else if (pumpLink) {
         hide(pumpLink, false);
+        pumpLink.style.removeProperty("display");
       }
       updateWallets();
       updateProject();
