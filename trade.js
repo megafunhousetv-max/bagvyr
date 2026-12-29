@@ -1,6 +1,7 @@
 import {
   getWallets
 } from "https://esm.sh/@wallet-standard/app@1.1.0";
+import { createPortfolioReview } from "./portfolio-protection.js?v=1";
 
 (() => {
   "use strict";
@@ -33,6 +34,73 @@ holdingsPage: 0
   let metaClient = null;
   let unlisten = null;
   let sessionSerial = 0;
+
+  // Separate read-only review state. Never changes the scanner or trade state.
+  function reviewKey() {
+    return state.user && state.linked?.address
+      ? state.user + ":" + state.linked.address + ":" + state.epoch : null;
+  }
+  const portfolioReview = createPortfolioReview({
+    current: () => !document.hidden && location.hash === "#account" ? reviewKey() : null,
+    access: async () => {
+      const accountClient = client();
+      if (!accountClient) return false;
+      const { data, error } = await accountClient.rpc("ri_premium_access");
+      if (error) throw error;
+      return data?.premium_active === true || data?.is_admin === true ||
+        window.RI_ACCOUNT?.isAdmin?.() === true;
+    },
+    scan: async mint => {
+      // Same public endpoint used by the scanner; never sends the wallet address.
+      const response = await fetch(API.replace(/\/api\/trading$/, "/api/analyze") +
+        "?ca=" + encodeURIComponent(mint), {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(30000)
+        });
+      if (!response.ok) throw new Error("Scanner unavailable");
+      return response.json();
+    },
+    onChange: () => renderAccount()
+  });
+
+  function renderPortfolioProtection(root, review, tokens, incompleteBalance) {
+    const card = make("section", "rt-card");
+    card.setAttribute("aria-label", "Portfolio Protection");
+    card.style.margin = "16px 0";
+    const header = make("div", "rt-heading");
+    const title = make("div");
+    title.append(make("h3", "", "Portfolio Protection"),
+      make("p", "rt-muted", "Premium · Read-only risk review"));
+    const action = button(review.busy ? "Checking…" :
+      review.cooldown ? "Review available shortly" : "Check next " + Math.min(3, review.remaining),
+      () => portfolioReview.run(reviewKey(), tokens), "rt-button rt-primary");
+    action.disabled = review.busy || review.cooldown > 0 || review.remaining === 0;
+    if (!review.busy && !review.remaining) action.textContent = "Review up to date";
+    header.append(title, action);
+    const summary = make("div", "rt-portfolio-overview");
+    for (const [label, value] of [
+      ["Recently checked", review.reviewed + "/" + review.total],
+      ["Tokens to review", review.reviewed ? String(review.attention) : "—"],
+      ["Limited / unavailable", review.reviewed ? String(review.incomplete) : "—"]
+    ]) {
+      const metric = make("div", "rt-portfolio-metric");
+      metric.append(make("span", "rt-account-label", label),
+        make("strong", "rt-account-number", value));
+      summary.append(metric);
+    }
+    const note = make("p", "rt-small", review.notice ||
+      "Checks the largest priced holdings first, then unpriced tokens. Up to 3 per request. Results expire after 5 minutes.");
+    note.setAttribute("aria-live", "polite");
+    card.append(header, summary, note);
+    if (review.notice.startsWith("Premium required")) {
+      const unlock = make("a", "rt-button", "View Premium");
+      unlock.href = "#premium";
+      card.append(unlock);
+    }
+    if (incompleteBalance) card.append(make("p", "rt-warning", "Wallet balances are incomplete; unseen tokens are not counted."));
+    card.append(make("p", "rt-small", "Scanner snapshots only; not live monitoring or a guarantee of safety."));
+    root.append(card);
+  }
 
   const $ = id => document.getElementById(id);
 
@@ -1575,6 +1643,9 @@ if (
     );
   }
 
+  const review = portfolioReview.snapshot(reviewKey(), h.tokens);
+  renderPortfolioProtection(holdingsRoot, review, h.tokens, tokenBalancesIncomplete);
+
   const wrap = make(
     "div",
     "rt-table-wrap rt-portfolio-table-wrap"
@@ -1728,6 +1799,22 @@ for (const token of pageRows) {
       make("strong", "", token.symbol),
       make("small", "rt-muted", token.name)
     );
+
+    const finding = review.rows.get(token.mint);
+    if (finding) {
+      const detail = [
+        finding.score === null ? finding.label : "Scanner " + Math.round(finding.score) + "/100 · " + finding.label,
+        finding.partial ? "Partial data" : !finding.coverageReported ? "Coverage not reported" : "",
+        ...finding.flags,
+        "Checked " + new Date(finding.checkedAt).toLocaleTimeString()
+      ].filter(Boolean).join(" · ");
+      const risk = make("small", "rt-muted", detail);
+      risk.style.whiteSpace = "normal";
+      if (finding.flags.length || (finding.score !== null && finding.score < 60)) {
+        risk.style.color = "#f3a5a0";
+      }
+      tokenText.append(risk);
+    }
 
     asset.append(tokenIcon, tokenText);
     assetCell.append(asset);
@@ -2660,6 +2747,7 @@ function openTrade(
 
     state.user = user;
     state.linked = null;
+    portfolioReview.snapshot(null, []);
     state.holdings = null;
     state.holdingsError = null;
     state.pending = null;
