@@ -412,12 +412,28 @@
     `;
   }
 
-    function renderChartAnalysis(analysis) {
+  function renderContextSummary(summary) {
+    const raw = String(summary || "").trim();
+    let lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if (lines.length === 1 && raw.length > 150 && typeof Intl.Segmenter === "function") {
+      lines = Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(raw),
+        item => item.segment.trim()).filter(Boolean);
+    }
+    return lines.map(line =>
+      '<p style="margin:0 0 .45rem;line-height:1.55;overflow-wrap:anywhere">' + escape(line) + '</p>'
+    ).join("");
+  }
+
+  function renderChartAnalysis(analysis) {
     if (!analysis || typeof analysis.summary !== "string" || !analysis.summary.trim()) {
       return "";
     }
 
     const colors = {
+      "Rising price": "#8ee4bb",
+      "Falling price": "#ffca76",
+      "Sharp decline": "#ff989f",
+      "Sideways / mixed": "inherit",
       "Steady trend": "#8ee4bb",
       "Weak momentum": "#ffca76",
       "Sharp sell-off": "#ff989f",
@@ -427,10 +443,10 @@
     const label = Object.hasOwn(colors, analysis.label) ? analysis.label : "Mixed movement";
 
     return `
-      <section aria-label="Chart Analysis"
+      <section aria-label="AI Market Movement"
         style="border-top:1px solid rgba(151,213,186,.2);margin-top:14px;padding-top:12px">
         <h4 style="margin:0 0 6px;font-size:inherit">
-          Chart Analysis
+          AI Market Movement
           <span style="display:inline-block;margin-left:8px;color:${colors[label]};font-weight:500">
             ${escape(label)}
           </span>
@@ -441,6 +457,9 @@
   }
 
   function renderResult(result) {
+    root().riChartAnalysis = result.chart_analysis && result.contract === currentCA
+      ? { ...result.chart_analysis, contract: currentCA }
+      : null;
     root().riProjectVerification = result.project_verification
       ? { ...result.project_verification, contract: result.contract || currentCA }
       : null;
@@ -541,12 +560,7 @@
           }
 
           <div class="ri-context__summary">
-            <span
-              class="ri-context__quote"
-              aria-hidden="true"
-            >“</span>
-
-            <p>${escape(result.summary)}</p>
+            ${renderContextSummary(result.summary)}
           </div>
 
           ${renderChartAnalysis(result.chart_analysis)}
@@ -596,6 +610,7 @@
     }
 
     currentCA = ca;
+    root().riChartAnalysis = null;
     root().riProjectVerification = null;
 
     const version = ++revision;
