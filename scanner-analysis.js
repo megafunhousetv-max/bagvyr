@@ -305,6 +305,8 @@
     let tool = "";
     let contract;
     let networkSignature, projectSignature;
+    let publicProject = null, publicFor = "", publicLoading = false, publicFailedAt = 0;
+    let publicRevision = 0;
 
     quick.querySelector(".token-overview").after(shell);
     const initialTrade = context?.previousElementSibling;
@@ -355,6 +357,7 @@
       all("#riScannerAnalysis > section").forEach(section => hide(section, section.id !== `rsa-${active}`));
       all("[data-view]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.view === active)));
       controls.forEach(button => button.setAttribute("aria-expanded", String(button.dataset.tool === tool)));
+      if (active === "project") void loadPublicProject();
       if (active === "wallets") {
         selectWallet(wallet);
       } else {
@@ -578,18 +581,54 @@
       }
     }
 
+    async function loadPublicProject() {
+      const ca = contract;
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(ca || "")) return;
+      if (publicFor === ca && (publicLoading || publicProject || Date.now() - publicFailedAt < 20000)) return;
+      const full = context?.riProjectVerification;
+      const checked = Date.parse(full?.checked_at || "");
+      if (full?.contract === ca && full.website_status && full.x && Date.now() - checked < 30 * 60000) return;
+      const request = ++publicRevision;
+      publicFor = ca;
+      publicLoading = true;
+      publicFailedAt = 0;
+      updateProject();
+      try {
+        const config = window.BAGVYR_SUPABASE;
+        if (!config?.url || !config?.publishableKey) throw new Error("Project verification is not configured.");
+        const response = await fetch(config.url.replace(/\/+$/, "") + "/functions/v1/token-context", {
+          method: "POST",
+          headers: {apikey: config.publishableKey, "Content-Type": "application/json"},
+          body: JSON.stringify({action: "project_public", ca}),
+          signal: AbortSignal.timeout(35000)
+        });
+        const data = await response.json();
+        if (!response.ok || data?.success !== true || data.contract !== ca || !data.project_verification) throw new Error("Project verification unavailable.");
+        if (request === publicRevision && contract === ca) publicProject = {...data.project_verification, contract: ca};
+      } catch {
+        if (request === publicRevision) publicFailedAt = Date.now();
+      } finally {
+        if (request === publicRevision) {
+          publicLoading = false;
+          updateProject();
+        }
+      }
+    }
+
     function updateProject() {
       const risk = id("riRiskSummary");
       put(risk, find("[data-risk-summary]"));
       hide(find("[data-risk-summary]"), !risk || risk.hidden);
 
+      const premium = walletPremium();
       const result = context?.riProjectVerification;
-      const verified = result?.contract === contract ? result : null;
+      const full = result?.contract === contract ? result : null;
+      const basic = publicProject?.contract === contract ? publicProject : null;
+      const verified = basic && (!full || Date.parse(basic.checked_at || "") > Date.parse(full.checked_at || "")) ? basic : full || basic;
       const checked = verified?.checked_at ? new Date(verified.checked_at) : null;
-
-            const loading = !verified && Boolean(
-        context && !context.hidden && context.querySelector(".ri-context__spinner")
-      );
+      const loading = !verified && (publicLoading || Boolean(
+        premium && context && !context.hidden && context.querySelector(".ri-context__spinner")
+      ));
 
       hide(find("[data-project-loading]"), !loading);
       hide(find("[data-context-time]"), loading);
@@ -601,7 +640,7 @@
           : ""
       );
 
-      const signature = JSON.stringify([contract, verified]);
+      const signature = JSON.stringify([contract, verified, premium, premium ? full : null, loading, publicFailedAt]);
       if (signature === projectSignature) return;
       projectSignature = signature;
 
@@ -618,8 +657,9 @@
         }
       };
 
-      const x = verified?.x;
-      const claim = verified?.claim;
+      const publicX = verified?.x;
+      const x = premium ? full?.x : null;
+      const claim = premium ? full?.claim : null;
 
       const websiteFeatures = Array.isArray(claim?.website_features)
         ? claim.website_features
@@ -717,25 +757,35 @@
               ? "Website loaded with limited content"
               : verified?.website_status === "content"
                 ? "Public page content was retrieved"
-                : "Website content not verified"
+                : verified?.website_status === "no_site"
+                  ? "No project website was linked"
+                  : loading ? "Checking public website…"
+                    : publicFailedAt ? "Public website check temporarily unavailable" : "Website content not verified"
           ),
           {
             content: "Content found",
             limited: "Limited content",
-            unavailable: "Unavailable"
-          }[verified?.website_status] || "Not checked",
+            unavailable: "Unavailable",
+            no_site: "No website"
+          }[verified?.website_status] || (loading ? "Checking…" : publicFailedAt ? "Unavailable" : "Not checked"),
           link(verified?.website, "View page ↗")
         ],
         [
           "X author / profile",
-          x?.author ? "Account identified: " + x.author : "Author not verified",
-          x?.author ? "Author found" : (x?.listedPost || x?.listedProfile) ? "Link listed" : "Not checked",
+          publicX?.author ? "Account identified: " + publicX.author
+            : (publicX?.listedPost || publicX?.listedProfile || publicX?.profile || publicX?.post) ? "X link listed; author not verified"
+            : (publicX?.profile_status === "no_link" || publicX?.status === "no_link") ? "No X profile or post was linked"
+            : loading ? "Checking X profile…" : "Author not verified",
+          publicX?.author ? "Author found"
+            : (publicX?.listedPost || publicX?.listedProfile || publicX?.post || publicX?.profile) ? "Link listed"
+            : (publicX?.profile_status === "no_link" || publicX?.status === "no_link") ? "No link"
+            : loading ? "Checking…" : (verified || publicFailedAt) ? "Unavailable" : "Not checked",
           link(
-            x?.post || x?.profile || x?.listedPost || x?.listedProfile,
+            publicX?.post || publicX?.profile || publicX?.listedPost || publicX?.listedProfile,
             "View X source ↗"
           )
         ],
-        [
+        premium ? [
           "Website functions",
           websiteFeatures.length
             ? [
@@ -745,13 +795,14 @@
             : claimStatus[0],
           claimBadge,
           link(
-            claim?.url || verified?.website,
+            claim?.url || full?.website,
             claim?.kind === "report"
               ? "View report ↗"
               : claim?.url ? "View tested page ↗" : "View page ↗"
           )
-        ],
-        ["Token address on X", ...match, link(x?.evidence, "View evidence ↗")]
+        ] : ["Website functions", "—", "Premium", "—"],
+        premium ? ["Token address on X", ...match, link(x?.evidence, "View evidence ↗")]
+          : ["Token address on X", "—", "Premium", "—"]
       ]);
     }
 
@@ -884,6 +935,11 @@
         kolRequest?.abort();
         kolRequest = undefined;
         kolLoadedFor = undefined;
+        publicRevision++;
+        publicProject = null;
+        publicFor = "";
+        publicLoading = false;
+        publicFailedAt = 0;
         contract = next;
         wallet = "distribution";
         select("overview");
