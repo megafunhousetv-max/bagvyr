@@ -70,20 +70,33 @@
       (data.status === "bonding" && typeof data.progress_percent === "number" &&
        Number.isFinite(data.progress_percent) && data.progress_percent >= 0 && data.progress_percent <= 100);
   }
+  function savedSnapshot() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("ri-launch-status-v3:" + ca) || sessionStorage.getItem("ri-launch-status-last-v2") || "null");
+      return usable(saved) ? saved : null;
+    } catch { return null; }
+  }
   function remember(data) {
     if (!usable(data)) return false;
-    const previous = snapshots.get(ca);
+    const previous = snapshots.get(ca) || savedSnapshot();
+    if (verifiedMigration(previous) && usable(previous) && !verifiedMigration(data)) return false;
     if (usable(previous) && Date.parse(previous.fetched_at) > Date.parse(data.fetched_at)) return false;
     if (snapshots.size >= 100 && !snapshots.has(ca)) snapshots.delete(snapshots.keys().next().value);
     snapshots.set(ca, data);
-    // Keep only the most recent public launch snapshot across a page reload.
-    try { sessionStorage.setItem("ri-launch-status-last-v2", JSON.stringify(data)); } catch {}
+    // Retain a bounded set of public launch snapshots across reloads.
+    try {
+      const keys = Array.from({length: sessionStorage.length}, (_,i) => sessionStorage.key(i)).filter(k => k?.startsWith("ri-launch-status-v3:"));
+      const key = "ri-launch-status-v3:" + ca;
+      if (keys.length >= 30 && !keys.includes(key)) sessionStorage.removeItem(keys[0]);
+      sessionStorage.setItem(key, JSON.stringify(data));
+    } catch {}
     return true;
   }
   function restore() {
     let data = snapshots.get(ca);
     if (!usable(data)) {
-      try { const saved = JSON.parse(sessionStorage.getItem("ri-launch-status-last-v2") || "null"); if (usable(saved)) data = saved; } catch {}
+      data = savedSnapshot();
+      if (usable(data)) snapshots.set(ca, data);
     }
     if (!usable(data)) return false;
     render(data);
