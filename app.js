@@ -10299,6 +10299,8 @@ function riBundlerRenderRows(holders) {
 }
 
 async function riLoadBundlerHolders(force = false) {
+  const access = window.RI_PREMIUM?.getAccessState?.();
+  if (access?.admin !== true && access?.premium !== true) return;
   const contract = state.currentContract;
 
   const status = document.getElementById(
@@ -10344,12 +10346,15 @@ async function riLoadBundlerHolders(force = false) {
   status.textContent = "Loading bundler holders…";
 
   try {
+    const auth = window.RI_ACCOUNT_CLIENT || window.BAGVYR_ADMIN_CLIENT;
+    const session = (await auth?.auth.getSession())?.data?.session;
     const response = await fetch(
       `${CONFIG.API_BASE}/api/bundler-holders?ca=` +
       encodeURIComponent(contract),
       {
         headers: {
-          Accept: "application/json"
+          Accept: "application/json",
+          ...(session?.access_token ? {Authorization: "Bearer " + session.access_token} : {})
         },
         signal: controller.signal,
         cache: "no-store"
