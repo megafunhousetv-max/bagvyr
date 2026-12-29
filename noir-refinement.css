@@ -193,3 +193,317 @@ html #riPremiumInfo .rpi-crown path[stroke="#8bffd9"] { stroke: #ffe3b7; }
 html #riPremiumInfo .rpi-crown path[stroke="#28dc9f"] { stroke: #edbd82; }
 html #riPremiumInfo :is(.rpi-contract-copy,.rpi-telegram-link):hover { background: #4a3525; color: #fff1da; }
 html #riPremiumInfo :is(.rpi-contract-copy,.rpi-telegram-link):focus-visible { outline-color: #edbd82; }
+
+/* Noir finish — decorative palette and responsive layout only.
+   Risk/score classes, buy/sell indicators, evidence edges and chart data keep their meanings.
+   The dynamically injected module styles load after the static links; use scoped overrides. */
+:root {
+  --noir-panel:#1c1d20; --noir-panel-raised:#232124; --noir-field:#141519;
+  --noir-line:#51463b; --noir-muted:#bdb2a4; --noir-ink:#f4ede3;
+  --noir-gold:#edbd82; --noir-gold-deep:#c18c54;
+  --noir-cta:linear-gradient(135deg,#f8d9ae,#d5a064);
+}
+html body :is(.rh,.rii-ui,#riSupportWidget) { color:var(--noir-ink); }
+html body .rh :is(.rh-heading > small,.rh-name small,.rh-score small,.rh-status) { color:var(--noir-muted); }
+html body .rh .rh-premium { background:#2b241b !important;border-color:#856743 !important;color:#f0c48e !important; }
+html body .rh .rh-ca { background:#141519 !important;border-color:#51463b !important;color:#dfcbb1 !important; }
+html body .rh .rh-ca:hover { background:#30271e !important;border-color:#ad8155 !important; }
+html body .rh button:focus-visible { outline-color:var(--noir-gold) !important; }
+html body .rh .rh-name strong { color:var(--noir-ink); }
+html body .rh .rh-open { color:var(--noir-ink); }
+html body .rh .rh-score strong { background:#202022 !important;border-color:#625442 !important; }
+html body #home .ri-home-ad {
+  background:radial-gradient(ellipse at 50% 20%,#74502c38,transparent 58%),linear-gradient(145deg,#27231f,#17181b) !important;
+  border-color:#806443 !important;box-shadow:0 12px 37px #0007, inset 0 1px 0 #f8d3a416 !important;
+}
+html body #home .ri-home-ad::before { background:linear-gradient(110deg,transparent 28%,#f8cb8566 48%,transparent 65%) !important;background-size:250% 100% !important; }
+html body #home .ri-home-ad:hover { border-color:#e4b47b !important;box-shadow:0 17px 38px #0009,0 0 21px #edbd821c !important; }
+html body #home .ri-home-ad-label { color:#f0c28a !important;border-color:#876744 !important;background:#392c2066 !important; }
+html body #home .ri-home-ad .ri-trend-icon { box-shadow:0 0 25px #edbd8226 !important; }
+html body #home .ri-home-ad .ri-trend-icon::after {
+  border:1px solid #d5a56d38 !important;border-top:2px solid #f4c88e !important;border-right-color:#e5b67890 !important;background:transparent !important;
+}
+html body #home .ri-home-ad :is(.ri-home-ad-stats,.ri-home-ad-stat) { border-color:#594939 !important; }
+html body #home .ri-home-ad :is(.ri-home-ad-caption,.ri-home-ad-symbol) { color:#c0b09e; }
+html body #home .ri-home-ad :is(.ri-home-ad-action,.ri-home-ad-identity):focus-visible { outline-color:var(--noir-gold); }
+
+/* Scanner: neutral hero chrome and buttons, not the risk score's semantic colour. */
+html body #scannerPage .scanner-input-wrap { border-color:#67513b !important;box-shadow:0 15px 50px #0005 !important; }
+html body #scannerPage .scanner-input-wrap:focus-within { border-color:#edbd82 !important; }
+html body #scannerPage #analyzeButton { box-shadow:0 5px 20px #d5a06425 !important; }
+html body #scannerPage .scanner-separator { color:#a99073; }
+html body #resultsSection :is(.quick-result-card,#tokenImageWrapper,#shareAnalysisButton) { box-shadow:none !important; }
+html body #resultsSection #tokenName { color:var(--noir-ink) !important; }
+html body #resultsSection .token-links { border-color:var(--noir-line) !important; }
+html body #resultsSection .ri-link-arrow { color:var(--noir-gold); }
+html body #resultsSection .ri-bonding :is(.ri-bonding__content,.ri-bonding__row,.ri-bonding__details) { color:var(--noir-muted); }
+html body #resultsSection .score-label { color:#c3b39e; }
+html body #resultsSection #riScannerAnalysis {
+  --rsa-line:#4c4239;--rsa-surface:#1b1c1f;--rsa-muted:#c1b5a6;--rsa-accent:#edbd82;
+}
+html body #resultsSection .rsa-rugi-ad { background:radial-gradient(ellipse at 85% 50%,#75502c21,transparent 65%),#222124 !important;border-color:#6f573d !important; }
+html body #resultsSection .rsa-rugi-ticker,html body #resultsSection .rsa-rugi-copy {
+  background:#2f261c !important;color:#edbd82 !important;border-color:#765b3c !important;
+}
+html body #resultsSection .rsa-rugi-copy:hover { background:#483525 !important; }
+html body #resultsSection .analysis-modern-block { border-color:#4b4239 !important; }
+html body #resultsSection :is(.creator-wallet-modern,.creator-stat-card) {
+  background:linear-gradient(145deg,#232124,#191a1c) !important;border-color:#51463b !important;
+}
+html body #resultsSection :is(.creator-main-icon,.creator-stat-icon:not(.creator-stat-icon-sell)) {
+  background:#32291f !important;color:#edbd82 !important;border-color:#765b3e !important;
+}
+html body #resultsSection :is(.creator-wallet-copy span,.creator-stat-content > span,.creator-stat-content small) { color:#bfb4a6 !important; }
+html body #resultsSection :is(#creatorWallet,#creatorCurrentHolding,#creatorCurrentSupply) { color:var(--noir-ink) !important; }
+html body #resultsSection .mini-action-button { background:#28231f !important;border-color:#72583e !important;color:#f1d0a6 !important; }
+html body #resultsSection .mini-action-button:hover { border-color:#edbd82 !important;background:#3a2d22 !important; }
+html body #resultsSection .dh {
+  background:linear-gradient(145deg,#232124,#191a1c) !important;border-color:#51463b !important;color:var(--noir-ink) !important;
+}
+html body #resultsSection .dh :is(p:not(.dh-error),small,.dh-label,.ds-caption,.ds-status) { color:var(--noir-muted); }
+html body #resultsSection .dh :is(.dh-title svg,.dh-badge,.ds-badge) { color:#edbd82 !important;border-color:#816342 !important; }
+html body #resultsSection .dh :is(.dh-metric,.dh-track) { background:#242124 !important;border-color:#54473b !important; }
+html body #resultsSection .dh :is(.dh-badge,.ds-badge) { background:#32281e !important; }
+html body #resultsSection .dh button:not(.dh-primary) { background:#28231f !important;border-color:#72583e !important;color:#ecccaa !important; }
+html body #resultsSection .dh button.dh-primary { background:var(--noir-cta) !important;color:#21180f !important;border-color:#cca16e !important;box-shadow:none !important; }
+html body #resultsSection .dh :is(.dh-status,.dh-list,.ds-metrics div+div,th,td) { border-color:var(--noir-line) !important; }
+html body #resultsSection .dh a,html body #resultsSection #riFeePoolLink { color:#edbd82 !important; }
+html body #resultsSection .rm-root :is(.rm-proof,.rm-group,.rm-wallet-button) { border-color:var(--noir-line); }
+html body #resultsSection .rm-root :is(.rm-muted,.rm-group-holding) { color:var(--noir-muted); }
+html body #resultsSection :is(#riBundlerCount,#riBundlerPercentage,#riBundlerUpdated) { color:var(--noir-ink); }
+html body #resultsSection #riBundlerStatus { color:var(--noir-muted); }
+html body #resultsSection .rsa-badge:not([class*="risk"]):not(.good):not(.bad) { border-color:#816342;color:#edbd82; }
+
+/* Dynamic shared Premium, Early Buyers, Exit Lab and Volume X-Ray modules. */
+html body #riPremiumRoot {
+  --rp-accent:#edbd82;--rp-text:#f4ede3;--rp-muted:#bdb2a4;--rp-border:#55483b;
+}
+html body #riPremiumRoot #riLabRoot {
+  --lab-line:#51463b;--lab-accent:#edbd82;color:var(--noir-ink);
+}
+html body #riPremiumRoot :is(.rp-card,.rp-master,.rp-token-summary,.lab-card,.sm-card,.sm-wrap) { background:#1c1d20 !important;border-color:#51463b !important; }
+html body #riPremiumRoot :is(.rp-card-icon,.rp-icon,.lab-title > div) { border-color:#73573a;background-color:#32281f;color:var(--noir-gold); }
+html body #riPremiumRoot :is(.lab-kicker,.lab-muted,#labStatus) { color:var(--noir-muted) !important; }
+html body #riPremiumRoot #riLabRoot :is(.lab-card,.lab-result > div,.lab-own-inputs) { background:linear-gradient(145deg,#222124,#18191b) !important;border-color:var(--noir-line) !important; }
+html body #riPremiumRoot #riLabRoot :is(.lab-card th,.lab-card td) { border-color:var(--noir-line) !important; }
+html body #riPremiumRoot #riLabRoot :is(input,select) { background:#141519 !important;border-color:var(--noir-line) !important;color:var(--noir-ink); }
+html body #riPremiumRoot #riLabRoot :is(input[type=checkbox],input[type=range]) { accent-color:var(--noir-gold); }
+html body #riPremiumRoot #riLabRoot :is(.lab-own-inputs button,#labRun) { background:#30271e !important;border-color:#a27a4d !important;color:#f4cca0 !important; }
+html body #riPremiumRoot #riEarlyForm button { background:var(--noir-cta) !important;border-color:#d1a26d !important;color:#21180f !important; }
+html body #riPremiumRoot :is(#riEarlyMessage,#riEarlyResults) { background:#1d1d20 !important;border-color:var(--noir-line) !important;color:var(--noir-ink); }
+html body #riPremiumRoot #riEarlyResults :is(th,td) { border-color:#51463b !important; }
+html body #riPremiumRoot #riEarlyResults th { background:#302923 !important;color:#dfcdb7; }
+html body #riPremiumRoot #riEarlyResults tbody tr:hover td { background:#edbd820d !important; }
+html body #riPremiumRoot #riEarlyResults a { color:#edbd82 !important; }
+html body #riPremiumRoot #riEarlyMint:focus { border-color:#edbd82 !important; }
+html body #vxRoot :is(.vx-box,.vx-loading,.vx-table-wrap) { border-color:var(--noir-line) !important; }
+html body #vxRoot .vx-box { background:#232124 !important; }
+html body #vxRoot :is(.vx-muted,small) { color:var(--noir-muted) !important; }
+html body #vxRoot .vx-verdict { background:linear-gradient(110deg,#3b2b201f,#191a1c) !important;border-color:#69553f !important;box-shadow:none !important; }
+html body #vxRoot .vx-radar {
+  background:linear-gradient(90deg,transparent 49.7%,#b9906055 50%,transparent 50.3%),linear-gradient(transparent 49.7%,#b9906055 50%,transparent 50.3%),repeating-radial-gradient(circle,transparent 0 23px,#d1a26d2e 24px,transparent 25px),#17181b !important;
+  border-color:#795d3f !important;
+}
+html body #vxRoot .vx-radar::before { background:conic-gradient(from 0deg,transparent 285deg,#edbd8235 355deg,transparent 360deg) !important; }
+html body #vxRoot :is(.vx-bar,.vx-split) { background:#3a342d !important; }
+html body #vxRoot .vx-bar i { background:linear-gradient(90deg,#bd8d56,#ecc18a) !important; }
+html body #vxRoot :is(th,td) { border-color:var(--noir-line) !important; }
+html body #vxRoot th { color:#c6b7a4; }
+html body #vxRoot a { color:#edbd82; }
+
+/* Smart Money Radar exists in both the Trending and Premium views. */
+html body [data-tool="smart_money"] .sm-heading,
+html body #trending .sm-heading {
+  background:radial-gradient(ellipse at right,#86613a22,transparent 70%) !important;border-color:#d4a36a !important;
+}
+html body :is(#trending,#riPremiumRoot) :is(.sm-kicker,.sm-accent) { color:#edbd82 !important; }
+html body :is(#trending,#riPremiumRoot) .sm-radar {
+  border-color:#d6ad7438 !important;
+  box-shadow:0 0 38px #edbd820c !important;
+  background:linear-gradient(transparent calc(50% - .5px),#d6a86e40 50%,transparent calc(50% + .5px)),linear-gradient(90deg,transparent calc(50% - .5px),#d6a86e40 50%,transparent calc(50% + .5px)),repeating-radial-gradient(circle,transparent 0 25px,#edbd8233 26px,transparent 27px 52px) !important;
+}
+html body :is(#trending,#riPremiumRoot) .sm-radar::before { background:conic-gradient(from 0deg,transparent 0deg 292deg,#edbd8205 300deg,#edbd8240 350deg,#f6c887b0 359deg,transparent 360deg) !important; }
+html body :is(#trending,#riPremiumRoot) .sm-radar::after { background:#edbd82 !important;box-shadow:0 0 12px #f6c887cc,43px -48px 0 -1px #edbd82,-57px 28px 0 -1px #edbd82,24px 65px 0 -1px #edbd82 !important; }
+html body :is(#trending,#riPremiumRoot) .sm-summary-card { background:radial-gradient(ellipse at bottom right,#76512e38,transparent 65%),#202023 !important;border-color:#66503a !important; }
+html body :is(#trending,#riPremiumRoot) .sm-summary-card::after { border-color:#edbd8240 !important;box-shadow:0 -6px 15px #edbd821a,0 -15px 0 -12px #edbd8240 !important; }
+html body :is(#trending,#riPremiumRoot) .sm-summary-icon { background:linear-gradient(145deg,#5b40262b,#31281f) !important;border-color:#8e6e49 !important;color:#edbd82 !important;box-shadow:0 5px 16px #0003 !important; }
+html body :is(#trending,#riPremiumRoot) :is(.sm-card p,.sm-summary-card small,.sm-status small,.sm-message,.sm-footer,.sm-address) { color:var(--noir-muted) !important; }
+html body :is(#trending,#riPremiumRoot) :is(.sm-periods,.sm-chain,.sm-chain-v2,.sm-refresh) { background:#24211f !important;border-color:#66513a !important;color:#e8c89f !important; }
+html body :is(#trending,#riPremiumRoot) .sm-periods button { color:#d5c7b5; }
+html body :is(#trending,#riPremiumRoot) .sm-periods button[aria-pressed="true"] { background:var(--noir-cta) !important;color:#21180f !important;box-shadow:0 0 16px #edbd821c !important; }
+html body :is(#trending,#riPremiumRoot) .sm-card .sm-table tbody td { background:#1c1d20 !important;border-color:#51463b !important; }
+html body :is(#trending,#riPremiumRoot) .sm-card .sm-table tbody tr:first-child td { background:#28231f !important; }
+html body :is(#trending,#riPremiumRoot) .sm-card .sm-table tbody tr:first-child td:first-child { box-shadow:inset 3px 0 #d9a973 !important; }
+html body :is(#trending,#riPremiumRoot) .sm-card .sm-table tbody tr:hover td { background:#33291f !important; }
+html body :is(#trending,#riPremiumRoot) :is(.sm-avatar,.sm-wrap) { border-color:#51463b !important; }
+html body :is(#trending,#riPremiumRoot) :is(.sm-address,.sm-analyze,.sm-name a) { color:#edbd82 !important; }
+html body :is(#trending,#riPremiumRoot) .sm-card .sm-table thead th { color:#c6b8a6 !important; }
+html body :is(#trending,#riPremiumRoot) .sm-flow-track { background:#3c342b !important; }
+
+/* Chat / Support, including active outlines and both RII layout modes. */
+html body :is(.rii-ui,.rii-studio) { --ri-a:#edbd82;--ri-line:#51463b;color:var(--noir-ink); }
+html body :is(.rii-ui,.rii-studio) :is(button,input,textarea):focus-visible {
+  outline:2px solid #edbd82 !important;outline-offset:3px !important;
+}
+html body .rii-compose textarea:focus { border-color:#edbd82 !important;outline:2px solid #edbd82 !important;box-shadow:0 0 0 4px #edbd821a !important; }
+html body .rii-orb { color:#edbd82 !important; }
+html body .rii-ui :is(.rii-brand small,.rii-empty p,.rii-history h3,.rii-history-note,.rii-note,.rii-quota,.rii-message small,.rii-sources) { color:var(--noir-muted) !important; }
+html body .rii-suggestions button:hover,html body .rii-btn:hover:not(.rii-primary) { border-color:#ad8155 !important;background:#30261e !important; }
+html body #riSupportWidget :is(.ri-s-brand,.ri-s-optional,.ri-s-help,.ri-s-foot) { color:var(--noir-muted) !important; }
+html body #riSupportWidget :is(#riSupportClose,#riSupportTitle) { color:var(--noir-ink) !important; }
+html body #riSupportWidget :is(input,textarea,select,button):focus-visible { outline:2px solid #edbd82 !important;outline-offset:2px; }
+html body .footer-bottom { color:#bcb0a0; }
+
+/* All non-transaction Trade controls. Red sell action accents are retained. */
+html body .rt-button:not(.rt-primary):not(.rt-sell):not(.rt-selected) { background:#28231f;border-color:#65513a;color:#ecdecc; }
+html body .rt-button:not(.rt-sell):hover { border-color:#edbd82; }
+html body .rt-button:focus-visible { outline-color:#edbd82; }
+html body .rt-button.rt-primary:not(.rt-sell) { background:var(--noir-cta) !important;color:#21180f !important;border-color:#d1a16d !important;box-shadow:none !important; }
+html body .rt-tabs .rt-button:not(.rt-selected) { background:transparent; }
+html body .rt-tabs .rt-selected { background:#dcae77 !important;color:#21180f !important; }
+html body .rt-arrow { color:#edbd82; }
+html body #trending #trendingRoot .ri-trend-scroll { box-shadow:0 10px 32px #0004 !important; }
+html body #trending #trendingRoot :is(.ri-age-clock,.ri-trend-symbol,.ri-trend-ad-metric-label) { color:#c3b7a6; }
+html body #trending #trendingRoot .ri-trend-row-analyze { background:#2a2520 !important;color:#edc89b !important;border-color:#70563c !important; }
+html body #trending #trendingRoot .ri-trend-row-analyze:hover { background:#403022 !important;border-color:#edbd82 !important; }
+
+/* Sponsored Trending card: same dynamic content, larger visual hierarchy, subtle gold light sweep. */
+html body #trending #trendingRoot .ri-trend-ads {
+  gap:20px;margin:0 auto 28px;padding:8px 0 12px;max-width:1280px;
+}
+html body #trending #trendingRoot .ri-trend-ad {
+  min-height:0;max-width:420px;isolation:isolate;overflow:hidden;padding:22px 23px 20px;
+  border:1px solid #836545 !important;border-radius:20px !important;
+  background:radial-gradient(ellipse at 12% 15%,#80552b35,transparent 60%),linear-gradient(145deg,#29251f,#17181b 76%) !important;
+  box-shadow:0 16px 34px #0006,inset 0 1px 0 #f3c38c20 !important;
+  transition:border-color .25s,box-shadow .25s,transform .25s;
+}
+html body #trending #trendingRoot .ri-trend-ad:only-child { flex-basis: min(100%,520px);width:min(100%,520px);max-width:520px; }
+html body #trending #trendingRoot .ri-trend-ad::before {
+  inset:0;border-radius:inherit !important;z-index:-1;
+  background:radial-gradient(circle at 16% 42%,#eac48b18,transparent 35%),linear-gradient(110deg,transparent 37%,#edbd8207 45%,#f6d4a719 49%,transparent 56%) !important;
+  background-size:100% 100%,240% 100% !important;background-repeat:no-repeat;
+  animation:ri-noir-ad-glint 8s ease-in-out infinite !important;
+}
+html body #trending #trendingRoot .ri-trend-ad::after {
+  left:13%;right:13%;bottom:0;height:2px;
+  background:linear-gradient(90deg,transparent,#a77b4755,#f4c88e,#a77b4755,transparent) !important;
+  filter:drop-shadow(0 0 6px #edbd8280) !important;animation:ri-noir-ad-pulse 4.5s ease-in-out infinite !important;
+}
+html body #trending #trendingRoot .ri-trend-ad:hover {
+  border-color:#edbd82 !important;box-shadow:0 20px 46px #0008,0 0 28px #edbd821c !important;transform:translateY(-3px);
+}
+html body #trending #trendingRoot .ri-trend-ad:focus-visible { outline:2px solid #edbd82; }
+html body #trending #trendingRoot .ri-trend-ad-label {
+  display:inline-flex;align-items:center;margin-bottom:17px;padding:5px 9px;
+  border:1px solid #95734c70;border-radius:999px;background:#3e302255;color:#e8c397 !important;
+  font-size:10px;font-weight:650;letter-spacing:.11em;
+}
+html body #trending #trendingRoot .ri-trend-ad .ri-trend-icon {
+  width:60px;height:60px;flex-basis:60px;background:#2f281f !important;border:1px solid #8e6b43 !important;
+  box-shadow:0 0 0 4px #edbd8210,0 0 22px #edbd8230 !important;
+}
+html body #trending #trendingRoot .ri-trend-ad .ri-trend-name { color:#fbf0e2;font-size:clamp(16px,2vw,22px); }
+html body #trending #trendingRoot .ri-trend-ad .ri-trend-ad-footer { border-color:#6e543c70 !important;margin-top:20px;padding-top:16px; }
+html body #trending #trendingRoot .ri-trend-ad .ri-trend-ad-metric-value { color:#f8eddf;font-size:24px; }
+html body #trending #trendingRoot .ri-trend-ad .ri-trend-analyze { background:var(--noir-cta) !important;color:#20170f !important;border:1px solid #e3b781 !important;border-radius:11px !important;box-shadow:0 4px 17px #e6b47a20 !important; }
+html body #trending #trendingRoot .ri-trend-ad:hover .ri-trend-analyze { box-shadow:0 4px 20px #edbd8240 !important; }
+@keyframes ri-noir-ad-glint { 0%,15%{background-position:0 0,120% 0}85%,100%{background-position:0 0,-120% 0} }
+@keyframes ri-noir-ad-pulse { 0%,100%{opacity:.52}50%{opacity:1} }
+
+/* Responsive pass: retain navigation and features, keep horizontal scrolling local to tables. */
+@media(max-width:900px){
+  html body #trending #trendingRoot .ri-trend-ad { flex:1 1 270px;width:auto;max-width:460px; }
+  html body #resultsSection #riScannerAnalysis :is(.rsa-table,.rm-table,.modern-holder-table-wrapper,.connections-table-wrapper,.ri-bundlers-table-wrap),
+  html body #trending #trendingRoot .ri-trend-scroll,
+  html body #riPremiumRoot :is(.lab-table-wrap,.sm-wrap,#riEarlyResults),
+  html body #vxRoot .vx-table-wrap { max-width:100%; min-width:0;overflow-x:auto; }
+  html body #resultsSection :is(.creator-wallet-modern,.creator-wallet-copy,.creator-stat-content) { min-width:0; }
+  html body #resultsSection #creatorWallet { overflow-wrap:anywhere;white-space:normal; }
+}
+@media(max-width:700px){
+  html body .site-header .header-menu { gap:4px;padding:5px;max-width:100%; }
+  html body .site-header .nav-link { min-height:42px;padding:0 5px;font-size:12px;gap:5px; }
+  html body .site-header .header-inner { width:calc(100% - 24px);gap:8px;padding:9px 0; }
+  html body #home.hero { background-position:center,center,70% top; }
+  html body #home .hero-content { max-width:100% !important;min-width:0;padding-inline:0 !important; }
+  html body #home .ri-home-scan,html body #home .ri-home-bot.ri-home-socials,
+  html body #home .ri-home-ca-strip { width:100%;max-width:100%;min-width:0; }
+  html body #home .ri-home-scan-form { min-width:0;padding:7px;gap:5px; }
+  html body #home .ri-home-contract { min-width:0;font-size:16px; }
+  html body #home .ri-home-paste { padding-inline:8px;min-height:44px; }
+  html body #home .ri-home-submit { min-width:44px;min-height:44px; }
+  html body #home .ri-home-ca-strip .ri-launch-ca-line { min-width:0; }
+  html body #home .ri-home-ca-strip .ri-launch-ca-line code[title]:not(.is-expanded)::after { font-size:11px;overflow-wrap:anywhere;white-space:normal; }
+  html body #home .ri-home-ca-strip .ri-launch-ca-line code { min-width:0;overflow-wrap:anywhere;white-space:normal; }
+  html body #home .ri-home-socials { display:grid;grid-template-columns:1fr; }
+  html body #home .ri-home-social-card { min-width:0;min-height:72px; }
+  html body #home .ri-home-social-address { overflow-wrap:anywhere; }
+  html body #home .rh { left:0;transform:none;width:100%;max-width:100%; }
+  html body .rh .rh-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+  html body .rh .rh-card { padding:10px; }
+  html body .rh .rh-open { grid-template-columns:34px minmax(0,1fr);gap:6px; }
+  html body .rh .rh-avatar { width:34px;height:34px; }
+  html body .rh .rh-score { grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center; }
+  html body .rh .rh-ca { margin-top:7px;min-height:32px; }
+  html body #scannerPage :is(.scanner-input-wrap,.scanner-input) { min-width:0;max-width:100%; }
+  html body #scannerPage #contractInput { font-size:16px;min-width:0; }
+  html body #resultsSection .dh { padding:14px; }
+  html body #resultsSection .dh :is(.dh-head,.ds-head) { flex-wrap:wrap;gap:9px;min-width:0; }
+  html body #resultsSection .dh .dh-actions button { min-height:44px; }
+  html body #resultsSection .dh .dh-grid { grid-template-columns:minmax(0,1fr); }
+  html body #resultsSection .dh .dh-grid .dh-metric { padding:14px; }
+  html body #resultsSection .dh .dh-value { font-size:30px; }
+  html body #resultsSection #riScannerAnalysis :is(.rm-card,.rm-ai-card,.rm-root) { min-width:0;max-width:100%; }
+  html body #riPremiumRoot :is(.lab-own-inputs,.lab-grid,.rp-grid) { min-width:0;max-width:100%; }
+  html body #riPremiumRoot #riLabRoot .lab-card { padding:14px; }
+  html body #vxRoot { padding:14px; }
+  html body #vxRoot .vx-columns { grid-template-columns:minmax(0,1fr); }
+  html body #vxRoot .vx-metrics { grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+  html body #vxRoot .vx-box { padding:12px; }
+  html body #vxRoot .vx-metric-value { font-size:clamp(16px,5vw,22px);overflow-wrap:anywhere; }
+  html body #trending #trendingRoot .ri-trend-ads { gap:12px;margin-bottom:20px;padding:5px 0; }
+  html body #trending #trendingRoot .ri-trend-ad,
+  html body #trending #trendingRoot .ri-trend-ad:only-child { flex:1 1 100%;width:100%;max-width:460px;padding:17px; }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-icon { width:48px;height:48px;flex-basis:48px; }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-score { font-size:14px; }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-ad-metric-value { font-size:22px; }
+  html body :is(#trending,#riPremiumRoot) .sm-summary { grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+  html body :is(#trending,#riPremiumRoot) .sm-summary-card { min-height:90px;gap:7px;padding:12px; }
+  html body :is(#trending,#riPremiumRoot) .sm-summary-card:last-child { grid-column:1/-1; }
+  html body :is(#trending,#riPremiumRoot) .sm-summary-icon { width:36px;height:36px;flex-basis:36px; }
+  html body :is(#trending,#riPremiumRoot) .sm-summary-card strong { font-size:clamp(18px,5vw,24px);overflow-wrap:anywhere; }
+  html body :is(#trending,#riPremiumRoot) .sm-heading { padding:16px; }
+  html body :is(#trending,#riPremiumRoot) .sm-periods { max-width:100%; }
+  html body :is(#trending,#riPremiumRoot) .sm-periods button { min-width:0;padding:10px 12px; }
+  html body .rii-panel,html body .rii-mask.rii-full .rii-panel {
+    top:max(8px,env(safe-area-inset-top));bottom:max(8px,env(safe-area-inset-bottom));right:8px;width:calc(100% - 16px);max-height:calc(100dvh - 16px);transform:none;
+  }
+  html body .rii-body { position:relative; }
+  html body .rii-panel.rii-history-open .rii-history { position:absolute;z-index:2;inset:0 auto 0 0;width:min(78%,260px);box-shadow:12px 0 35px #0008; }
+  html body .rii-compose textarea { font-size:16px; }
+  html body .rii-compose :is(.rii-btn,.rii-primary) { min-height:40px; }
+  html body .rii-mask .rii-log { min-width:0; }
+  html body #rii-launch { right:12px;bottom:calc(68px + env(safe-area-inset-bottom));padding:10px 13px;min-height:42px; }
+  html body #riSupportWidget #riSupportLaunch { right:12px;bottom:calc(12px + env(safe-area-inset-bottom));min-height:44px;padding:10px 13px; }
+  html body #riSupportWidget #riSupportPanel { max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px); }
+  html body main { padding-bottom:50px; }
+}
+@media(max-width:360px) {
+  html body .site-header .nav-link { gap:3px;font-size:11px; }
+  html body .rh .rh-grid { grid-template-columns:1fr; }
+  html body #home .ri-home-paste { padding-inline:6px; }
+  html body #trending #trendingRoot .ri-trend-ad { padding:14px; }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-analyze { padding:9px 13px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body #trending #trendingRoot .ri-trend-ad,
+  html body #trending #trendingRoot .ri-trend-ad::before,
+  html body #trending #trendingRoot .ri-trend-ad::after,
+  html body #home .ri-home-ad::before,html body #home .ri-home-ad .ri-trend-icon::after,
+  html body :is(#trending,#riPremiumRoot) .sm-radar::before,
+  html body #vxRoot .vx-radar::before { animation:none !important;transition:none !important; }
+}
+
+/* Green remains a semantic indication of verified/positive results. */
+html body #resultsSection #riScannerAnalysis [data-tone="ok"] { color:#35efb6 !important; }
