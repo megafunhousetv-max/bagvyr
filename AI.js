@@ -1041,7 +1041,7 @@ function riiEvidence(sources) {
   const states = {"verified":"Verified","partial":"Partial","unverified":"Unverified","unavailable":"Unavailable"};
   for(const src of valid) {
     for(const check of (Array.isArray(src.checks) ? src.checks.slice(0,4) : [])) {
-      if(!check || typeof check.label!=="string" || !states[check.status]) continue;
+      if(!check || typeof check.label!=="string" || !states[check.status] || check.label==="Website claims") continue;
       const card = document.createElement("div");
       card.className = "rii-check";
       const head = document.createElement("div");
@@ -1080,12 +1080,20 @@ function riiEvidence(sources) {
     const stamp = document.createElement("small");
     stamp.textContent = (checked ? " · Retrieved "+checked : "") + (measured && measured!==checked ? " · Data "+measured : "");
     row.append(stamp);
+    for(const check of (Array.isArray(src.checks) ? src.checks.slice(0,4) : [])) {
+      if(check?.label!=="Website claims" || typeof check.detail!=="string") continue;
+      const excerpt = document.createElement("p");
+      excerpt.className = "rii-check-detail";
+      excerpt.textContent = "Page excerpts (not independently verified): " + check.detail.slice(0,450);
+      row.append(excerpt);
+    }
     const links = document.createElement("div");
     links.className = "rii-source-links";
+    const seen = new Set();
     for(const item of (Array.isArray(src.links)?src.links.slice(0,8):[])) {
       if (!item) continue;
       const link = riiLink(item.title,item.url);
-      if(link) links.append(link);
+      if(link && !seen.has(link.href)) {seen.add(link.href);links.append(link);}
     }
     if(links.childElementCount) row.append(links);
     details.append(row);
