@@ -3763,15 +3763,15 @@ aria-controls="premiumSection"
 <button
   type="button"
   class="admin-nav-button"
-  data-admin-section="fomo"
-  aria-controls="fomoSection"
+  data-admin-section="discovery-agent"
+  aria-controls="discoveryAgentSection"
 >
   <span
     class="nav-icon"
     aria-hidden="true"
-  >F</span>
+  >AI</span>
 
-  <span>Fomo</span>
+  <span>AI Trading Lab</span>
 </button>
 
 <button
@@ -3975,138 +3975,76 @@ aria-controls="premiumSection"
   </div>
 </section>
 
-<section
-  id="fomoSection"
-  class="admin-section"
-  aria-label="Fomo"
-  hidden
->
-  <h2>Fomo účty</h2>
-
-  <p class="muted">
-    Súkromný zoznam účtov a koncepty téz.
-    Uloženie účtu nie je prihlásenie do Fomo.
-    Pozície sa zatiaľ nenačítavajú a tézy
-    sa nepublikujú.
-  </p>
-
-  <p id="fomoAccountCount"></p>
-
-  <button
-    id="fomoReload"
-    type="button"
-  >
-    Obnoviť zoznam
-  </button>
-
-  <p
-    id="fomoStatus"
-    role="status"
-    aria-live="polite"
-  ></p>
-
-  <form
-    id="fomoAccountForm"
-    class="card"
-  >
-    <h3>Pridať záznam účtu</h3>
-
-    <label for="fomoLabel">
-      Vlastný názov
-    </label>
-
-    <input
-      id="fomoLabel"
-      maxlength="80"
-      placeholder="Môj účet 1"
-      required
-    >
-
-    <label for="fomoHandle">
-      Fomo používateľské meno
-    </label>
-
-    <input
-      id="fomoHandle"
-      maxlength="65"
-      placeholder="@meno"
-      autocomplete="off"
-      spellcheck="false"
-      required
-    >
-
-    <button type="submit">
-      Uložiť účet
-    </button>
-  </form>
-
-  <div
-    id="fomoAccountList"
-    aria-label="Uložené účty"
-  ></div>
-
-  <div
-    id="fomoDetails"
-    hidden
-  >
-    <h3 id="fomoSelectedName"></h3>
-
-    <a
-      id="fomoProfile"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      Otvoriť profil na Fomo ↗
-    </a>
-
-    <p class="muted">
-      Odkaz otvorí Fomo s účtom prihláseným
-      v tvojom prehliadači; neprepne
-      prihlásenie na vybraný účet.
-    </p>
-
-    <form
-      id="fomoDraftForm"
-      class="card"
-    >
-      <h3>Koncept tézy</h3>
-
-      <label for="fomoMint">
-        Solana CA (zatiaľ ručne)
-      </label>
-
-      <input
-        id="fomoMint"
-        minlength="32"
-        maxlength="44"
-        autocomplete="off"
-        spellcheck="false"
-        required
-      >
-
-      <label for="fomoBody">
-        Téza
-      </label>
-
-      <textarea
-        id="fomoBody"
-        maxlength="3000"
-        rows="6"
-        required
-      ></textarea>
-
-      <button type="submit">
-        Uložiť koncept
-      </button>
-    </form>
-
-    <h3>
-      Posledných 100 konceptov tohto účtu
-    </h3>
-
-    <div id="fomoDraftList"></div>
+<section id="discoveryAgentSection" class="admin-section" aria-label="AI Trading Lab" hidden>
+  <style>
+    #discoveryAgentSection { color:var(--text,#f3eee6); }
+    #discoveryAgentSection .da-hero { position:relative;overflow:hidden;padding:22px;border:1px solid #6f563b;border-radius:17px;background:radial-gradient(ellipse at 92% 10%,#a5753430,transparent 55%),#19191a;margin-bottom:16px; }
+    #discoveryAgentSection .da-hero:after { content:"";position:absolute;pointer-events:none;right:5%;top:-90px;width:240px;height:240px;border:1px solid #dcb27730;border-radius:50%;box-shadow:0 0 0 25px #dcb2770e,0 0 0 50px #dcb27709; }
+    #discoveryAgentSection .da-hero h2 { margin:5px 0;font-size:clamp(23px,3vw,34px);line-height:1.15; }
+    #discoveryAgentSection .da-hero p { color:#bdb2a4;margin:8px 0;max-width:680px; }
+    #discoveryAgentSection .da-kicker { color:#e4b87b; font-size:12px;font-weight:700;letter-spacing:.08em; }
+    #discoveryAgentSection .da-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0;}
+    #discoveryAgentSection .da-stat {background:#232223;border:1px solid #3c3731;border-radius:12px;padding:13px;min-width:0;}
+    #discoveryAgentSection .da-stat span {font-size:12px;color:#c5b9ab;display:block;}
+    #discoveryAgentSection .da-stat strong {display:block;margin-top:7px;font-size:22px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+    #discoveryAgentSection .da-card {border:1px solid #494138;background:#19191b;border-radius:15px;padding:16px;margin:14px 0;}
+    #discoveryAgentSection .da-card h3 {margin:0 0 9px;font-size:17px;}
+    #discoveryAgentSection .da-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;}
+    #discoveryAgentSection .da-controls {display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:12px 0;}
+    #discoveryAgentSection .da-controls label {display:grid;min-width:0;gap:5px;flex:1;max-width:360px;}
+    #discoveryAgentSection .da-controls input {width:100%;min-width:0;box-sizing:border-box;height:40px;}
+    #discoveryAgentSection .da-status {color:#dcb277; font-weight:600;}
+    #discoveryAgentSection .da-positive{color:#7ed6a4;}
+    #discoveryAgentSection .da-negative{color:#fb8d92;}
+    #discoveryAgentSection .da-table-wrap {overflow:auto;width:100%;max-width:100%;border:1px solid #403a34;border-radius:11px;}
+    #discoveryAgentSection table {width:100%;min-width:740px;border-collapse:collapse;font-size:13px;}
+    #discoveryAgentSection th,#discoveryAgentSection td {text-align:left;padding:10px;vertical-align:top;border-bottom:1px solid #34312f;}
+    #discoveryAgentSection th{color:#d9c4aa;background:#2c2520;white-space:nowrap;}
+    #discoveryAgentSection td small {display:block;color:#a89f95;}
+    #discoveryAgentSection td a {color:#e4b87b;}
+    #discoveryAgentSection .da-sub {font-size:13px;color:#bbb0a4;line-height:1.5;}
+    #discoveryAgentSection .da-note-list {margin:8px 0;color:#d9c4aa;padding-left:20px;}
+    #discoveryAgentSection .da-pagination {display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;}
+    @media(max-width:620px){#discoveryAgentSection .da-hero,#discoveryAgentSection .da-card{padding:12px;}#discoveryAgentSection .da-grid{grid-template-columns:repeat(2,minmax(0,1fr));}#discoveryAgentSection .da-stat strong{font-size:18px;}#discoveryAgentSection .da-controls label{max-width:none;flex-basis:100%;}}
+  </style>
+  <div class="da-hero">
+    <div class="da-kicker">RII · PRIVATE RESEARCH</div>
+    <h2>AI Trading Lab</h2>
+    <p>Smart Discovery learning · 24h outcomes · Paper portfolio</p>
+    <div class="da-toolbar"><span data-da-model class="da-status">Loading model…</span><button type="button" data-da-reload>↻ Refresh</button></div>
+    <p data-da-sync class="da-sub" role="status" aria-live="polite"></p>
   </div>
+  <div class="da-grid" data-da-overview></div>
+  <article class="da-card">
+    <h3>Daily learning</h3>
+    <div class="da-grid" data-da-daily></div>
+    <p data-da-validation class="da-sub"></p>
+    <h3>Observed signals on losses over 50%</h3>
+    <ul class="da-note-list" data-da-loss></ul>
+    <p class="da-sub">Association only, not proof of cause. Ranking activates only after the positive-return and severe-loss models both beat their respective held-out baselines.</p>
+  </article>
+  <article class="da-card">
+    <div class="da-toolbar"><h3>Paper portfolio</h3><span data-da-paper-status class="da-status">Loading…</span></div>
+    <div class="da-controls">
+      <label>Starting virtual balance ($)<input type="number" step="0.01" min="0.01" max="100000000" data-da-budget placeholder="Enter your test budget"></label>
+      <button type="button" data-da-toggle disabled>Start paper trading</button>
+    </div>
+    <div class="da-grid" data-da-portfolio></div>
+    <p class="da-sub">Simulation only: max 4 positions, variable sizing, assumed 1% cost each side, 24h horizon or observed loss over 50%. Stale marks are excluded from the equity estimate.</p>
+    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Status</th><th>Cost</th><th>Value / proceeds</th><th>P&amp;L</th><th>Time</th></tr></thead><tbody data-da-positions></tbody></table></div>
+  </article>
+  <article class="da-card">
+    <h3>Wallet (read-only)</h3>
+    <div class="da-controls"><label>Public Solana address<input type="text" maxlength="44" minlength="32" autocomplete="off" spellcheck="false" data-da-wallet placeholder="Public address only"></label><button type="button" data-da-save-wallet disabled>Save address</button><a data-da-wallet-link hidden target="_blank" rel="noopener noreferrer">Open Solscan ↗</a></div>
+    <p class="da-sub">Live execution is not enabled. Never enter a seed phrase or private key here.</p>
+  </article>
+  <article class="da-card">
+    <div class="da-toolbar"><h3>First announced tokens · 24h results</h3><span class="da-sub">MC $10K–$500K · Bundle ≤ 6% · ATH drop ≤ 60%</span></div>
+    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Announced</th><th>Entry MC</th><th>24h MC</th><th>24h price Δ</th><th>Observed risk signals</th></tr></thead><tbody data-da-signals></tbody></table></div>
+    <div class="da-pagination"><button data-da-prev type="button" disabled>Previous</button><span data-da-page>1</span><button data-da-next type="button" disabled>Next</button></div>
+  </article>
 </section>
+
 
 <section
   id="youtubeSection"
@@ -4895,7 +4833,7 @@ const adminSections = {
   "rug-memory": $("rugMemoryAdminSection"),
   telegram: $("telegramSection"),
   rii: $("riiSection"),
-  fomo: $("fomoSection"),
+  "discovery-agent": $("discoveryAgentSection"),
   youtube: $("youtubeSection"),
   support: $("supportSection"),
   users: $("usersSection"),
@@ -4916,7 +4854,7 @@ const adminTitles = {
   "rug-memory": "Rug Memory",
   telegram: "Telegram",
   rii: "RII Studio",
-  fomo: "Fomo",
+  "discovery-agent": "AI Trading Lab",
   youtube: "YouTube",
   support: "Support",
   users: "Users",
@@ -8031,7 +7969,7 @@ const fields = {
 
 <script src="admin-rugmemory.js?v=7" defer></script>
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
-<script src="fomo.js?v=1"></script>
+<script src="admin-discovery-agent.js?v=1"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>

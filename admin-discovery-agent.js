@@ -1,0 +1,80 @@
+(() => {
+"use strict";
+const panel=document.getElementById("discoveryAgentSection");if(!panel)return;
+const get=k=>panel.querySelector("[data-da-"+k+"]");
+const BATCH=15, caPattern=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+let current=null,busy=false,page=0,total=0,editBudget=false,editWallet=false;
+const num=x=>x!==null&&x!==undefined&&String(x).trim()!==""&&Number.isFinite(Number(x))?Number(x):null;
+const usd=x=>num(x)===null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(Number(x));
+const pct=x=>num(x)===null?"—":(Number(x)>0?"+":"")+Number(x).toFixed(2)+"%";
+const tm=x=>x&&Number.isFinite(Date.parse(x))?new Date(x).toLocaleString("sk-SK",{timeZone:"Europe/Bratislava"}):"—";
+const cls=x=>num(x)===null?"":Number(x)>0?"da-positive":Number(x)<0?"da-negative":"";
+const node=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);if(className)e.className=className;return e;};
+function stat(parent,label,value,className=""){const card=node("div",undefined,"da-stat");card.append(node("span",label),node("strong",value,className));parent.append(card);}
+function stats(key,items){const el=get(key);el.replaceChildren();for(const item of items)stat(el,...item);}
+function cell(row,text,className=""){const td=node("td",text,className);row.append(td);return td;}
+function token(row,r){const td=node("td"),mint=r.contract;if(caPattern.test(mint||"")){const a=node("a",r.entry_snapshot?.symbol||r.entry_snapshot?.name||mint.slice(0,6)+"…"+mint.slice(-4));a.href="https://www.ruginspect.com/?ca="+encodeURIComponent(mint)+"#scanner";a.target="_blank";a.rel="noopener noreferrer";td.append(a);td.append(node("small",mint.slice(0,6)+"…"+mint.slice(-4)));}else td.textContent="—";row.append(td);}
+function empty(parent,text,columns){const tr=node("tr"),td=node("td",text,"da-sub");td.colSpan=columns;tr.append(td);parent.append(tr);}
+function renderControls(){
+ const on=current?.config?.paper_enabled===true;const enabled=!!current&&!busy;
+ get("toggle").disabled=!enabled;
+ get("toggle").textContent=on?"Pause paper trading":current?.config?.paper_budget!=null?"Resume paper trading":"Start paper trading";
+ get("paper-status").textContent=on?"PAPER RUNNING":"PAPER PAUSED";
+ get("budget").disabled=!enabled||current?.paper?.open>0||current?.paper?.closed>0||on;
+ get("wallet").disabled=!enabled;get("save-wallet").disabled=!enabled;
+ get("prev").disabled=!enabled||page===0;get("next").disabled=!enabled||(page+1)*BATCH>=total;get("reload").disabled=busy;
+}
+async function refresh(){
+ if(busy||panel.hidden||document.hidden)return;const client=window.BAGVYR_ADMIN_CLIENT;if(!client)return;
+ busy=true;renderControls();
+ try{
+  const [config,st,summary,paper,positions,signals]=await Promise.all([
+   client.from("ri_sd_agent_settings").select("paper_enabled,paper_budget,public_wallet").eq("id",true).single(),
+   client.from("ri_sd_agent_state").select("model,report,updated_at,last_review_day,last_tick_at").eq("id",true).single(),
+   client.rpc("ri_sd_agent_summary"),client.rpc("ri_sd_agent_paper_summary"),
+   client.from("ri_sd_paper_positions").select("*,ri_sd_signals(entry_snapshot)").order("opened_at",{ascending:false}).limit(80),
+   client.from("ri_sd_signals").select("contract,announced_at,entry_mc,outcome_mc,price_change_pct,mc_change_pct,outcome_status,outcome_at,risk_notes,entry_snapshot",{count:"exact"}).order("announced_at",{ascending:false}).range(page*BATCH,(page+1)*BATCH-1)
+  ]);
+  if([config,st,summary,paper,positions,signals].some(r=>r.error)||!config.data||!st.data||!paper.data||!summary.data)throw Error("Admin data unavailable");
+  current={config:config.data,state:st.data,summary:summary.data,paper:paper.data};total=signals.count??0;
+  if(!editBudget&&document.activeElement!==get("budget"))get("budget").value=config.data.paper_budget??"";
+  if(!editWallet&&document.activeElement!==get("wallet"))get("wallet").value=config.data.public_wallet??"";
+  const wl=get("wallet-link");wl.hidden=!caPattern.test(config.data.public_wallet||"");if(!wl.hidden)wl.href="https://solscan.io/account/"+config.data.public_wallet;else wl.removeAttribute("href");
+  const m=st.data.model||{},s=summary.data||{},p=paper.data||{},daily=st.data.report?.last_24h||{};
+  get("model").textContent=m.status==="active"?"Validated model active":"Learning · "+(m.samples??0)+" measured training samples";
+  const now=Date.now(),tick=Date.parse(st.data.last_tick_at);
+  get("sync").textContent="Tracking: "+(Number.isFinite(tick)?tm(st.data.last_tick_at)+(now-tick>900000?" (stale)":""):"Waiting for first cycle")+" · Model review: "+(st.data.last_review_day||"Pending")+" · Daily at 23:00 Bratislava";
+  stats("overview",[["First announced",s.announced??0],["Awaiting 24h",s.pending??0],["Price measured",s.measured??0],["Up",s.up??0,"da-positive"],["Down",s.down??0,"da-negative"],["Loss > 50%",s.severe??0,"da-negative"],["Median price Δ",pct(s.median_pct),cls(s.median_pct)],["Unavailable / MC only",(s.unavailable??0)+(s.mc_only??0)]]);
+  stats("daily",[["Measured last review",daily.measured??"—"],["Up",daily.up??"—","da-positive"],["Down",daily.down??"—","da-negative"],["Severe",daily.severe??"—","da-negative"],["Average price Δ",pct(daily.average_pct),cls(daily.average_pct)],["Training / holdout",(m.train_samples??0)+" / "+(m.validation_samples??0)]]);
+  const metrics=m.metrics;get("validation").textContent=metrics?"Validation Brier (lower is better): up "+Number(metrics.up_brier).toFixed(3)+" / baseline "+Number(metrics.up_baseline).toFixed(3)+" · severe "+Number(metrics.severe_brier).toFixed(3)+" / baseline "+Number(metrics.severe_baseline).toFixed(3):"Waiting for sufficient independent, time-ordered results; no prediction quality claimed yet.";
+  const loss=get("loss");loss.replaceChildren();const notes=st.data.report?.loss_associations||[];if(!notes.length)loss.append(node("li","No reviewed associations yet."));else for(const item of notes)loss.append(node("li",item.finding+" · "+item.count+" observed"));
+  const cash=num(p.cash),open=num(p.open_estimated),equity=cash!==null&&open!==null?cash+open:null,base=num(p.budget),delta=equity!==null&&base!==null?equity-base:null;
+  stats("portfolio",[["Starting balance",usd(p.budget)],["Virtual cash",usd(cash)],["Estimated equity",usd(equity)],["Total estimated P&L",usd(delta),cls(delta)],["Realized P&L",usd(p.realized_pnl),cls(p.realized_pnl)],["Open / closed",(p.open??0)+" / "+(p.closed??0)],["Closed winners",p.wins??0],["Stale marks",p.stale_positions??0]]);
+  const ps=get("positions");ps.replaceChildren();
+  if(!positions.data?.length)empty(ps,"No paper positions. Start simulation with a virtual balance to begin.",6);
+  for(const row of positions.data||[]){const tr=node("tr");token(tr,{...row,entry_snapshot:row.ri_sd_signals?.entry_snapshot});const stale=!row.closed_at&&Date.now()-Date.parse(row.last_at)>600000,val=row.closed_at?num(row.proceeds_usd):stale?null:num(row.units)*num(row.last_price)*.99,pl=val===null?null:val-Number(row.cost_usd);cell(tr,row.closed_at?row.exit_reason||"Closed":stale?"Open · stale":"Open");cell(tr,usd(row.cost_usd));cell(tr,usd(val));cell(tr,usd(pl),cls(pl));cell(tr,tm(row.closed_at||row.opened_at));ps.append(tr);}
+  const rows=get("signals");rows.replaceChildren();if(!signals.data?.length)empty(rows,"Waiting for eligible tokens in the next Smart Discovery refresh.",6);
+  for(const r of signals.data||[]){const tr=node("tr");token(tr,r);cell(tr,tm(r.announced_at));cell(tr,usd(r.entry_mc));cell(tr,usd(r.outcome_mc));const c=cell(tr,r.outcome_status==="measured"?pct(r.price_change_pct):r.outcome_status==="mc_only"?"Price unavailable":r.outcome_status==="pending"?"Awaiting 24h":"Unavailable",cls(r.price_change_pct));if(r.outcome_status==="mc_only")c.append(node("small","MC Δ "+pct(r.mc_change_pct)));if(r.outcome_at)c.append(node("small",tm(r.outcome_at)));const notes=Array.isArray(r.risk_notes)?r.risk_notes:[];cell(tr,notes.length?notes.join(" · "):r.outcome_status==="measured"&&Number(r.price_change_pct)<-50?"No explanatory signal confirmed":"—");rows.append(tr);}
+  get("page").textContent=(page+1)+" / "+Math.max(1,Math.ceil(total/BATCH));
+ }catch(e){current=null;get("sync").textContent="Data unavailable or admin access denied. Refresh to retry.";}
+ finally{busy=false;renderControls();}
+}
+async function save(patch){
+ if(!current||busy)return;const client=window.BAGVYR_ADMIN_CLIENT;if(!client)return;busy=true;renderControls();
+ try{const a=await client.from("ri_sd_agent_settings").update(patch).eq("id",true).select("paper_enabled,paper_budget,public_wallet").single();if(a.error||!a.data)throw Error("Update denied");current.config=a.data;editBudget=false;editWallet=false;get("sync").textContent="Settings saved.";}
+ catch{get("sync").textContent="Settings not saved. Check admin permission and the paper budget.";}
+ finally{busy=false;renderControls();void refresh();}
+}
+get("budget").addEventListener("input",()=>editBudget=true);
+get("wallet").addEventListener("input",()=>editWallet=true);
+get("toggle").onclick=()=>{if(!current)return;if(current.config.paper_enabled){void save({paper_enabled:false});return;}const budget=num((!current.paper.open&&!current.paper.closed)?get("budget").value:current.config.paper_budget);if(budget===null||budget<=0||budget>100000000){get("sync").textContent="Enter a valid virtual starting balance.";return;}void save(current.config.paper_budget===null||(!current.paper.open&&!current.paper.closed)?{paper_budget:budget,paper_enabled:true}:{paper_enabled:true});};
+get("save-wallet").onclick=()=>{const v=get("wallet").value.trim();if(v&&!caPattern.test(v)){get("sync").textContent="Enter a public Solana address only, not a private key.";return;}void save({public_wallet:v||null});};
+get("reload").onclick=()=>void refresh();
+get("prev").onclick=()=>{if(page>0&&!busy){page--;void refresh();}};
+get("next").onclick=()=>{if((page+1)*BATCH<total&&!busy){page++;void refresh();}};
+document.addEventListener("bagvyr:admin-section",e=>{if(e.detail?.section==="discovery-agent")void refresh();});
+window.addEventListener("bagvyr-admin-ready",()=>void refresh());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh();});
+setInterval(()=>void refresh(),30000);
+void refresh();
+})();

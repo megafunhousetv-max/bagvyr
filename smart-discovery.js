@@ -3,7 +3,7 @@
 if(window.RI_DISCOVERY)return;
 const CA=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const PAGE=15, MARKET_MAX_AGE=5*60e3, RISK_MAX_AGE=60*60e3;
-const defaults={minMC:"10000",maxMC:"",minAge:"",maxAge:"7",minLiquidity:"2000",minVolume:"2000",launch:"all",maxDrop:"40"};
+const defaults={minMC:"10000",maxMC:"500000",minAge:"",maxAge:"7",minLiquidity:"2000",minVolume:"2000",launch:"all",maxDrop:"40"};
 let filters={...defaults},page=1,queue=false,view="auto",allowed=false,admin=false,accessLoading=false,accessVersion=0,accessAt=0,loadedAt=0,snapshot=null,panel=null,request=null,userId=null;
 const el=(tag,cls="",value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e;};
 const n=v=>v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
@@ -33,7 +33,7 @@ async function checkAccess(force=false){
 }
 function active(){return allowed&&panel?.isConnected&&location.hash==="#trending"&&!document.hidden&&!document.getElementById("trendingRoot")?.classList.contains("ri-showing-smart-money");}
 function limits(){
- return {minMC:Math.max(10000,inputValue("minMC",10000)),maxMC:inputValue("maxMC",Infinity),minAge:inputValue("minAge",0),maxAge:inputValue("maxAge",Infinity),minLiquidity:Math.max(1000,inputValue("minLiquidity",1000)),minVolume:Math.max(1000,inputValue("minVolume",1000)),drop:Math.min(50,Math.max(30,inputValue("maxDrop",40)))};
+ return {minMC:Math.max(10000,inputValue("minMC",10000)),maxMC:Math.min(500000,inputValue("maxMC",500000)),minAge:inputValue("minAge",0),maxAge:inputValue("maxAge",Infinity),minLiquidity:Math.max(1000,inputValue("minLiquidity",1000)),minVolume:Math.max(1000,inputValue("minVolume",1000)),drop:Math.min(50,Math.max(30,inputValue("maxDrop",40)))};
 }
 function marketPass(row,l,ignoreAge=false){
  if(!CA.test(row.contract||"")||!fresh(row.market_at,MARKET_MAX_AGE))return false;
@@ -41,7 +41,7 @@ function marketPass(row,l,ignoreAge=false){
  return mc!==null&&mc>=l.minMC&&mc<=l.maxMC&&liq!==null&&liq>=l.minLiquidity&&vol!==null&&vol>=l.minVolume&&(ignoreAge&&a===null||a!==null&&a>=l.minAge&&a<=l.maxAge||a===null&&l.minAge===0&&l.maxAge===Infinity)&& (filters.launch==="all"||row.launch?.status===filters.launch);
 }
 function fullyChecked(r){
- return CA.test(r.contract||"")&&fresh(r.market_at,MARKET_MAX_AGE)&&fresh(r.risk_at,RISK_MAX_AGE)&&age(r.created_at)!==null&&n(r.market_cap_usd)!==null&&r.market_cap_usd>=10000&&n(r.score)!==null&&r.score>=80&&n(r.ath_drop)!==null&&r.ath_drop<=60&&["top10","bundlers","insiders","linked","ath_drop","liquidity_usd","volume_24h_usd"].every(k=>n(r[k])!==null)&&["bonding","migrated","migration_pending"].includes(r.launch?.status)&&(r.launch.status!=="bonding"||n(r.launch.progress)!==null);
+ return CA.test(r.contract||"")&&fresh(r.market_at,MARKET_MAX_AGE)&&fresh(r.risk_at,RISK_MAX_AGE)&&age(r.created_at)!==null&&n(r.market_cap_usd)!==null&&r.market_cap_usd>=10000&&r.market_cap_usd<=500000&&n(r.bundlers)!==null&&r.bundlers<=6&&n(r.score)!==null&&r.score>=80&&n(r.ath_drop)!==null&&r.ath_drop<=60&&["top10","bundlers","insiders","linked","ath_drop","liquidity_usd","volume_24h_usd"].every(k=>n(r[k])!==null)&&["bonding","migrated","migration_pending"].includes(r.launch?.status)&&(r.launch.status!=="bonding"||n(r.launch.progress)!==null);
 }
 const signed=v=>v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))?Number(v):null;
 const meme=r=>r.category==="Meme / Community"&&!!r.category_evidence;
@@ -74,8 +74,8 @@ function mount(parent){
  const live=el("div","sd-live");live.append(el("span","sd-live-dot"),el("span","","2-min refresh"));hero.append(copy,live,beam);panel.append(hero);
  const summary=el("div","sd-stats");for(const [k,l] of [["candidates","Candidates discovered"],["verified_ready","Fully checked"],["matches","Matches your filters"]]){const card=el("div","sd-stat");card.append(el("span","",l));const v=el("strong","","—");v.dataset.sdStat=k;card.append(v);summary.append(card);}panel.append(summary);
  const form=el("div","sd-filters"), head=el("div","sd-filter-head"), heading=el("h3","","Your filters"),reset=el("button","sd-text-button","Reset filters");reset.type="button";reset.onclick=()=>{filters={...defaults};page=1;for(const f of panel.querySelectorAll("[data-sd-field]"))f.value=filters[f.dataset.sdField];paint();};head.append(heading,reset);form.append(head);
- const grid=el("div","sd-filter-grid");grid.append(field("minMC","Min MC ($)","number",{min:10000,step:1000}),field("maxMC","Max MC ($)","number",{min:10000,step:1000,placeholder:"Any"}),field("minAge","Min age (days)","number",{step:0.1,placeholder:"Any"}),field("maxAge","Max age (days)","number",{step:0.1,placeholder:"Any"}),field("minLiquidity","Min liquidity ($)","number",{min:1000,step:1000}),field("minVolume","Min volume 24h ($)","number",{min:1000,step:1000}),field("launch","Launch status","select",{values:[["all","All"],["bonding","Bonding"],["migrated","Migrated"],["migration_pending","Migration pending"]]}),field("maxDrop","Max ATH drop (%)","number",{min:30,max:50}));form.append(grid);
- const rules=el("div","sd-rules");for(const v of ["Score ≥ 80","Peak drop ≤ 60%","Bundlers ≤ 2%","Insiders ≤ 3%","Linked ≤ 3%","Top 10 ≤ 23%"])rules.append(el("span","sd-rule",v));form.append(rules);panel.append(form);
+ const grid=el("div","sd-filter-grid");grid.append(field("minMC","Min MC ($)","number",{min:10000,step:1000}),field("maxMC","Max MC ($)","number",{min:10000,max:500000,step:1000,placeholder:"500,000"}),field("minAge","Min age (days)","number",{step:0.1,placeholder:"Any"}),field("maxAge","Max age (days)","number",{step:0.1,placeholder:"Any"}),field("minLiquidity","Min liquidity ($)","number",{min:1000,step:1000}),field("minVolume","Min volume 24h ($)","number",{min:1000,step:1000}),field("launch","Launch status","select",{values:[["all","All"],["bonding","Bonding"],["migrated","Migrated"],["migration_pending","Migration pending"]]}),field("maxDrop","Max ATH drop (%)","number",{min:30,max:50}));form.append(grid);
+ const rules=el("div","sd-rules");for(const v of ["Score ≥ 80","MC $10K–$500K","Peak drop ≤ 60%","Bundle hard cap ≤ 6%","Strict bundle ≤ 2%","Insiders ≤ 3%","Linked ≤ 3%","Top 10 ≤ 23%"])rules.append(el("span","sd-rule",v));form.append(rules);panel.append(form);
  const modes=el("div","sd-views");for(const [v,t] of [["strict","Filter matches"],["popular","Popular now"]]){const b=el("button","sd-text-button",t);b.type="button";b.dataset.sdView=v;b.onclick=()=>{view=v;queue=false;page=1;paint();};modes.append(b);}panel.append(modes);
  const toolbar=el("div","sd-toolbar");const status=el("p","sd-status","Loading cached results…");status.dataset.sdStatus="true";toolbar.append(status);
  if(admin){const btn=el("button","sd-text-button","Verified candidates");btn.type="button";btn.dataset.sdQueue="true";btn.onclick=()=>{queue=!queue;view=queue?"queue":"strict";page=1;paint();};toolbar.append(btn);}
@@ -106,7 +106,7 @@ function paint(){
  if(sources){sources.replaceChildren();for(const s of snapshot.sources??[]){const e=el("span","sd-source");e.append(el("span",s.ok?"sd-source-ok":"sd-source-off",s.ok?"●":"○"),el("span","",s.name),el("b","",s.ok?s.count:"Unavailable"));sources.append(e);}}
  out.replaceChildren();
  if(l.maxMC<l.minMC||l.maxAge<l.minAge){out.append(el("div","sd-empty","Maximum must be greater than or equal to minimum."));return;}
- if(popularView){const note=el("div","sd-pop-note");note.append(el("strong","","Popular now · Activity watchlist"),el("span","",view==="auto"?"No strict matches yet. Showing active tokens instead.":"Ranked by recent swaps, volume and liquidity, with identified memecoins first."),el("small","","Peak drop is capped at 60%. Stricter ATH and wallet limits may be exceeded; these are not filter matches. Trading activity can be artificial."));out.append(note);}
+ if(popularView){const note=el("div","sd-pop-note");note.append(el("strong","","Popular now · Activity watchlist"),el("span","",view==="auto"?"No strict matches yet. Showing active tokens instead.":"Ranked by recent swaps, volume and liquidity, with identified memecoins first."),el("small","","Peak drop is capped at 60% and bundlers at 6%. Stricter ATH and wallet limits may be exceeded; these are not filter matches. Trading activity can be artificial."));out.append(note);}
  if(!rows.length){out.append(el("div","sd-empty",fresh(snapshot.updated_at,MARKET_MAX_AGE)?popularView?"No fully checked tokens with enough recent activity yet.":"No fully verified matches yet. New candidates are being checked in the background.":"Market data is stale. Waiting for the next refresh."));return;}
  const pages=Math.max(1,Math.ceil(rows.length/PAGE));page=Math.min(page,pages);
  const tableWrap=el("div","sd-table-wrap"),table=el("table","sd-table"),thead=el("thead"),tr=el("tr");
