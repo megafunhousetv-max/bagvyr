@@ -15,7 +15,7 @@ const ageText=v=>v===null?"—":v<1?Math.floor(v*24)+"h":v.toFixed(v<10?1:0)+"d"
 const fresh=(v,max)=>timestamp(v)!==null&&Date.now()-Date.parse(v)>=-10000&&Date.now()-Date.parse(v)<=max;
 const safeImg=v=>{try{const u=new URL(v);return u.protocol==="https:"?u.href:null;}catch{return null;}};
 const inputValue=(key,fallback)=>n(filters[key])??fallback;
-function accessChanged(value,isAdmin){const changed=allowed!==value||admin!==isAdmin;allowed=value;admin=isAdmin;if(!value){snapshot=null;loadedAt=0;queue=false;panel=null;}if(changed)document.dispatchEvent(new Event("ri:discovery-access"));}
+function accessChanged(value,isAdmin){const changed=allowed!==value||admin!==isAdmin;allowed=value;admin=isAdmin;if(!value){snapshot=null;loadedAt=0;queue=false;panel=null;}if(changed){document.dispatchEvent(new Event("ri:discovery-access"));if(value&&location.hash==="#trending")void load(false,true);}}
 async function checkAccess(force=false){
  if(accessLoading||!force&&Date.now()-accessAt<30000)return;
  const client=window.RI_ACCOUNT_CLIENT;if(!client){accessChanged(false,false);return;}
@@ -101,15 +101,15 @@ function paint(){
  for(const v of [money(r.market_cap_usd),money(r.liquidity_usd),money(r.volume_24h_usd),ageText(age(r.created_at))]){const cell=el("td","",v);cell.title=(r.market_source||"Market")+" · "+new Date(r.market_at).toLocaleTimeString();row.append(cell);}
  const launch=el("td"),state=r.launch?.status,label=state==="migrated"?"Migrated":state==="bonding"?"Bonding "+percent(r.launch.progress):state==="migration_pending"?"Pending":"Unknown";launch.append(el("span","sd-launch "+(state==="migrated"?"sd-migrated":""),label));row.append(launch);
  const score=el("td");score.append(el("span","sd-score "+(n(r.score)!==null&&r.score>=83?"sd-score-good":""),n(r.score)===null?"—":r.score+"/100"));row.append(score);
- for(const v of [percent(r.ath_drop),percent(r.bundlers),percent(r.insiders)+" / "+percent(r.linked),percent(r.top10)])row.append(el("td","",v));
+ for(const v of [percent(r.ath_drop),percent(r.bundlers),percent(r.insiders)+" / "+percent(r.linked),percent(r.top10)]){const cell=el("td","",v);if(timestamp(r.risk_at)!==null)cell.title="Risk check · "+new Date(r.risk_at).toLocaleTimeString();row.append(cell);}
  const action=el("td"),link=el("a","sd-analyze","Analyze ↗");link.href="/?ca="+encodeURIComponent(r.contract)+"#scanner";link.addEventListener("click",event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||typeof window.analyzeToken!=="function")return;event.preventDefault();const input=document.getElementById("contractInput");if(input)input.value=r.contract;location.hash="scanner";setTimeout(()=>window.analyzeToken(r.contract),0);});action.append(link);row.append(action);body.append(row);
  }
  table.append(body);tableWrap.append(table);out.append(tableWrap);
  const footer=el("div","sd-pagination"),label=el("span","",((page-1)*PAGE+1)+"–"+Math.min(page*PAGE,rows.length)+" of "+rows.length+" · 15 per page"),buttons=el("div","sd-page-buttons");
  for(const [text,delta] of [["Previous",-1],["Next",1]]){const b=el("button","sd-page-button",text);b.type="button";b.disabled=delta<0?page===1:page===pages;b.onclick=()=>{page+=delta;paint();};buttons.append(b);}footer.append(label,buttons);out.append(footer);
 }
-async function load(force=false){
- if(!active()||request||!force&&Date.now()-loadedAt<15000)return;
+async function load(force=false,prefetch=false){
+ if((!active()&&!(prefetch&&allowed&&location.hash==="#trending"&&!document.hidden))||request||!force&&Date.now()-loadedAt<15000)return;
  const version=accessVersion,client=window.RI_ACCOUNT_CLIENT;if(!client)return;
  const local={};request=local;
  try{
@@ -125,7 +125,7 @@ window.RI_DISCOVERY={allowed:()=>allowed,mount};
 function invalidate(){accessVersion++;accessAt=0;snapshot=null;userId=null;loadedAt=0;queue=false;accessChanged(false,false);void checkAccess(true);}
 document.addEventListener("ri:account-change",invalidate);
 document.addEventListener("ri:premium-change",()=>void checkAccess(true));
-window.addEventListener("hashchange",()=>{if(location.hash==="#trending"){void checkAccess(true);void load(false);}});
+window.addEventListener("hashchange",()=>{if(location.hash==="#trending"){void checkAccess(true);void load(false,true);}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){void checkAccess(true);void load(false);}});
 setInterval(()=>{if(location.hash==="#trending"&&!document.hidden){void checkAccess();void load(false);}},15000);
 void checkAccess(true);
