@@ -157,6 +157,12 @@ async function refresh(){
   const wl=get("wallet-link");wl.hidden=!CA.test(config.data.public_wallet||"");if(!wl.hidden)wl.href="https://solscan.io/account/"+config.data.public_wallet;else wl.removeAttribute("href");
   const m=st.data.model||{},s=summary.data||{},p=paper.data||{},daily=st.data.report?.last_24h||{},cash=num(p.cash),budget=num(p.budget);
   set(get("sync"),"Trading engine: "+tm(st.data.last_tick_at)+(Date.now()-date(st.data.last_tick_at)>900000?" · delayed":"")+" · Market checked every second while open; provider may cache quotes.");
+  const closedCount=num(p.closed),winCount=num(p.wins),measuredCount=num(s.measured),researchCount=num(s.research_measured);
+  const winValid=Number.isInteger(closedCount)&&Number.isInteger(winCount)&&closedCount>=0&&winCount>=0&&winCount<=closedCount;
+  const winText=winValid?(closedCount>0?winCount+" / "+closedCount+" profitable ("+(100*winCount/closedCount).toFixed(0)+"%)":"No closed trades yet"):"Win rate unavailable";
+  const sampleText=measuredCount!==null&&researchCount!==null?measuredCount+" measured signals · "+researchCount+" measured research samples":"Outcome data unavailable";
+  const reviewText=m.status==="active"?"Paper model validated on held-out data; not a live-trading validation.":"Paper model not yet validated.";
+  set(get("paper-review"),winText+" · "+sampleText+" · "+reviewText);
   const px=stats("portfolio",[["Portfolio value","—"],["Total P&L","—"],["Available cash",usd(cash)],["Starting balance",usd(budget)],["Open / closed",(p.open??0)+" / "+(p.closed??0)],["Realized P&L",usd(p.realized_pnl),cls(p.realized_pnl)]]);
   livePortfolio={cash,budget,count:Number(p.open??0),equityCell:px[0],pnlCell:px[1]};
   saved.clear();for(const r of [...(open.data||[]),...(closed.data||[])]){lastSaved(r.contract,r.ri_sd_signals);lastSaved(r.contract,r);}
