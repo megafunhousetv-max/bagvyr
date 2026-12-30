@@ -1031,9 +1031,30 @@ function riiWhen(raw) {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(undefined,{dateStyle:"short",timeStyle:"short"});
 }
 
-function riiEvidence(sources) {
+function riiSplitAnswer(text) {
+  // Worker citations are Markdown links; keep them accessible, but only in Sources.
+  const citations = [];
+  const seen = new Set();
+  const body = String(text || "").replace(/\r/g,"").replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g, (all,title,raw) => {
+    const url = riiSafeUrl(raw);
+    if(!url) return title;
+    if(!seen.has(url)) { seen.add(url); citations.push({title,url}); }
+    return "";
+  }).split("\n").map(line => line
+    .replace(/[ \t]+([.,;:!?])/g,"$1")
+    .replace(/(?:[ \t]*[·|•][ \t]*)+$/g,"")
+    .replace(/^[ \t]*[·|•][ \t]*/g,"")
+    .replace(/[ \t]{2,}/g," ")
+    .trimEnd()
+  ).filter(line => !/^\s*(?:[-*•]|\d+[.)])?\s*[·|,;:.-]*\s*$/.test(line) || line==="").join("\n").trim();
+  return {body,citations};
+}
+
+function riiEvidence(sources, citations = []) {
   const valid = Array.isArray(sources) ? sources.filter(s=>s && typeof s==="object").slice(0,24) : [];
-  if(!valid.length) return null;
+  const inline = Array.isArray(citations) ? citations.slice(0,32) : [];
+  if(!valid.length && !inline.length) return null;
+  const listed = new Set();
   const wrap = document.createElement("div");
   wrap.className = "rii-evidence";
   const checks = document.createElement("div");
@@ -1057,8 +1078,6 @@ function riiEvidence(sources) {
       detail.className = "rii-check-detail";
       detail.textContent = String(check.detail || "").slice(0,450);
       card.append(head,detail);
-      const link = riiLink("Evidence ↗",check.url);
-      if(link) {link.className = "rii-check-detail";card.append(link);}
       checks.append(card);
     }
   }
@@ -1066,7 +1085,8 @@ function riiEvidence(sources) {
   const details = document.createElement("details");
   const summary = document.createElement("summary");
   const failed = valid.filter(s=>s.status==="unavailable").length;
-  summary.textContent = `Sources & checks · ${valid.length}${failed ? " · "+failed+" unavailable" : ""}`;
+  summary.textContent = "Sources";
+  summary.setAttribute("aria-label","Sources and checks" + (failed ? " · "+failed+" unavailable" : ""));
   details.append(summary);
   for(const src of valid) {
     const row = document.createElement("div");
@@ -1089,14 +1109,33 @@ function riiEvidence(sources) {
     }
     const links = document.createElement("div");
     links.className = "rii-source-links";
-    const seen = new Set();
-    for(const item of (Array.isArray(src.links)?src.links.slice(0,8):[])) {
+    const items = [...(Array.isArray(src.links)?src.links.slice(0,12):[]),
+      ...(Array.isArray(src.checks)?src.checks.slice(0,4).filter(c=>c?.url).map(c=>({title:c.label,url:c.url})):[])];
+    for(const item of items) {
       if (!item) continue;
       const link = riiLink(item.title,item.url);
-      if(link && !seen.has(link.href)) {seen.add(link.href);links.append(link);}
+      if(link && !listed.has(link.href)) {listed.add(link.href);links.append(link);}
+    }
+    if(!links.childElementCount && src.ca && mint.test(src.ca) && src.status!=="unavailable" && src.tool!=="project_verification") {
+      const report = riiLink("RugInspect scanner report","https://ruginspect.com/?ca="+encodeURIComponent(src.ca)+"#scanner");
+      if(report && !listed.has(report.href)) {listed.add(report.href);links.append(report);}
     }
     if(links.childElementCount) row.append(links);
     details.append(row);
+  }
+  // Older chats can contain citations even if the historical sources field is absent.
+  const extra = document.createElement("div");
+  extra.className = "rii-source-links";
+  for(const item of inline) {
+    const link = item && riiLink(item.title,item.url);
+    if(link && !listed.has(link.href)) {listed.add(link.href);extra.append(link);}
+  }
+  if(extra.childElementCount) {
+    const row = document.createElement("div");
+    row.className = "rii-source-row";
+    const title = document.createElement("strong");
+    title.textContent = "Referenced pages";
+    row.append(title,extra); details.append(row);
   }
   wrap.append(details);
   return wrap;
@@ -1202,12 +1241,14 @@ function bubble(role, text, sources) {
 
   if (role === "user") {
     content.textContent = String(text);
+    message.append(label, content);
   } else {
-    riiAnswer(content, text);
+    const {body,citations} = riiSplitAnswer(text);
+    riiAnswer(content,body);
+    message.append(label,content);
+    const evidence = riiEvidence(sources,citations);
+    if(evidence) message.append(evidence);
   }
-
-  message.append(label, content);
-  if(role !== "user") { const evidence = riiEvidence(sources); if(evidence) message.append(evidence); }
 
   log.append(message);
 
