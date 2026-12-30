@@ -4201,6 +4201,17 @@ aria-controls="premiumSection"
   aria-label="Premium"
   hidden
 >
+  <article id="riDiscoveryAdmin" class="card" style="margin-bottom:20px">
+    <h3>Smart Discovery</h3>
+    <p data-sd-admin-status role="status">Loading settings…</p>
+    <p data-sd-admin-stats class="muted">Waiting for first refresh.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" data-sd-premium disabled>Enable for Premium users</button>
+      <button type="button" data-sd-collect disabled>Pause collection</button>
+      <button type="button" data-sd-admin-reload>Reload</button>
+    </div>
+    <p class="muted">Admin-only by default. Collection runs every two minutes; risk scans are rate-limited independently.</p>
+  </article>
   <details id="riTaPanel" class="card" style="margin-bottom: 20px">
     <summary style="cursor: pointer; font-weight: 700">
       Token Access
@@ -8121,5 +8132,6 @@ const fields = {
 </section>
 
 <script src="launch-promo-admin.js?v=1"></script>
+<script src="smart-discovery-admin.js?v=1"></script>
 </body>
 </html>

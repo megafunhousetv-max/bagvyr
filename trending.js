@@ -2925,6 +2925,11 @@ function riTrendingAllowed(item) {
 }
 
   function render() {
+    if (activeBoard === "discovery" && !window.RI_DISCOVERY?.allowed()) activeBoard = "trending";
+    if (activeBoard === "discovery" && root.querySelector("#riSmartDiscovery")) {
+      renderHomeAdvertisements((Array.isArray(data?.ads) ? data.ads : []).filter(item => validContract(item.contract) && notExpired(item)).slice(0, 3));
+      return;
+    }
     queueMicrotask(() => {
   riPaintBoardMarket();
 
@@ -2984,7 +2989,8 @@ function riTrendingAllowed(item) {
 
 for (const [board, label] of [
   ["trending", "Trending"],
-  ["inspected", "Inspected"]
+  ["inspected", "Inspected"],
+  ...(window.RI_DISCOVERY?.allowed() ? [["discovery", "Smart Discovery"]] : [])
 ]) {
       const button = element("button", "ri-trend-tab", label);
       button.type = "button";
@@ -3003,6 +3009,11 @@ for (const [board, label] of [
     }
 
     root.append(tabs);
+
+    if (activeBoard === "discovery") {
+      window.RI_DISCOVERY.mount(root);
+      return;
+    }
 
     if (activeBoard === "inspected") {
       renderInspected();
@@ -3245,6 +3256,11 @@ document.addEventListener(
 window.addEventListener("hashchange", () => {
   queueMicrotask(() => void riRefreshBoardMarket());
 });
+
+  document.addEventListener("ri:discovery-access", () => {
+    if (activeBoard === "discovery") root.querySelector("#riSmartDiscovery")?.remove();
+    render();
+  });
 
   render();
   refresh();
