@@ -4030,8 +4030,19 @@ aria-controls="premiumSection"
       <button type="button" data-da-toggle disabled>Start paper trading</button>
     </div>
     <div class="da-grid" data-da-portfolio></div>
-    <p class="da-sub">Paper experiment: max 4 positions; 1% assumed cost per side. Exit on −25% estimated P&amp;L, +60% target, a 20% pullback after a +25% gain, liquidity down &gt;50%, or 24h. These are test rules, not guaranteed fills. Stale or zero-liquidity marks are excluded.</p>
+    <p class="da-sub">Paper experiment: max 4 positions; 1% assumed cost per side. Default exits: −25% estimated P&amp;L, +60% target, trailing stop, rising insider/linked signal, liquidity down &gt;50%, or 24h. A validated variant can adjust future paper entries. Paper-only top 10 limit is 30%; public discovery gates are unchanged. Stale or zero-liquidity marks are excluded.</p>
     <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Status</th><th>Cost</th><th>Value / proceeds</th><th>P&amp;L</th><th>Buy / sell time</th><th>Entry / exit decision</th></tr></thead><tbody data-da-positions></tbody></table></div>
+  </article>
+  <article class="da-card">
+    <h3>Strategy experiments</h3>
+    <p data-da-strategy-state class="da-status" role="status"></p>
+    <p class="da-sub">Nine independent paper portfolios start with the same virtual budget; balances are separate, not combined. Each tests a position size and exit rules. Selection requires at least 40 matched trades across four dates and independent chronological validation. No real orders.</p>
+    <div class="da-table-wrap"><table><thead><tr><th>Variant</th><th>Position size</th><th>Stop / target</th><th>Insider / linked exit threshold</th><th>Open / closed</th><th>Est. equity</th><th>Realized P&amp;L</th></tr></thead><tbody data-da-strategies></tbody></table></div>
+  </article>
+  <article class="da-card">
+    <h3>Project &amp; wallet signals · 24h outcomes</h3>
+    <p class="da-sub">Compares X activity, exact CA, website evidence, domain registration facts and wallet risk bands. Missing data is not treated as verified. Associations are not proof of cause or future returns.</p>
+    <div class="da-table-wrap"><table><thead><tr><th>Observed aspect</th><th>Samples</th><th>Up</th><th>Loss &gt;50%</th><th>Median return</th></tr></thead><tbody data-da-aspects></tbody></table></div>
   </article>
   <article class="da-card">
     <h3>Wallet (read-only)</h3>
@@ -7969,7 +7980,7 @@ const fields = {
 
 <script src="admin-rugmemory.js?v=7" defer></script>
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
-<script src="admin-discovery-agent.js?v=3"></script>
+<script src="admin-discovery-agent.js?v=4"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
