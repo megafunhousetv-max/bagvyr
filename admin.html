@@ -3976,85 +3976,131 @@ aria-controls="premiumSection"
 </section>
 
 <section id="discoveryAgentSection" class="admin-section" aria-label="AI Trading Lab" hidden>
-  <style>
-    #discoveryAgentSection { color:var(--text,#f3eee6); }
-    #discoveryAgentSection .da-hero { position:relative;overflow:hidden;padding:22px;border:1px solid #6f563b;border-radius:17px;background:radial-gradient(ellipse at 92% 10%,#a5753430,transparent 55%),#19191a;margin-bottom:16px; }
-    #discoveryAgentSection .da-hero:after { content:"";position:absolute;pointer-events:none;right:5%;top:-90px;width:240px;height:240px;border:1px solid #dcb27730;border-radius:50%;box-shadow:0 0 0 25px #dcb2770e,0 0 0 50px #dcb27709; }
-    #discoveryAgentSection .da-hero h2 { margin:5px 0;font-size:clamp(23px,3vw,34px);line-height:1.15; }
-    #discoveryAgentSection .da-hero p { color:#bdb2a4;margin:8px 0;max-width:680px; }
-    #discoveryAgentSection .da-kicker { color:#e4b87b; font-size:12px;font-weight:700;letter-spacing:.08em; }
-    #discoveryAgentSection .da-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0;}
-    #discoveryAgentSection .da-stat {background:#232223;border:1px solid #3c3731;border-radius:12px;padding:13px;min-width:0;}
-    #discoveryAgentSection .da-stat span {font-size:12px;color:#c5b9ab;display:block;}
-    #discoveryAgentSection .da-stat strong {display:block;margin-top:7px;font-size:22px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
-    #discoveryAgentSection .da-card {border:1px solid #494138;background:#19191b;border-radius:15px;padding:16px;margin:14px 0;}
-    #discoveryAgentSection .da-card h3 {margin:0 0 9px;font-size:17px;}
-    #discoveryAgentSection .da-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;}
-    #discoveryAgentSection .da-controls {display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:12px 0;}
-    #discoveryAgentSection .da-controls label {display:grid;min-width:0;gap:5px;flex:1;max-width:360px;}
-    #discoveryAgentSection .da-controls input {width:100%;min-width:0;box-sizing:border-box;height:40px;}
-    #discoveryAgentSection .da-status {color:#dcb277; font-weight:600;}
-    #discoveryAgentSection .da-positive{color:#7ed6a4;}
-    #discoveryAgentSection .da-negative{color:#fb8d92;}
-    #discoveryAgentSection .da-table-wrap {overflow:auto;width:100%;max-width:100%;border:1px solid #403a34;border-radius:11px;}
-    #discoveryAgentSection table {width:100%;min-width:740px;border-collapse:collapse;font-size:13px;}
-    #discoveryAgentSection th,#discoveryAgentSection td {text-align:left;padding:10px;vertical-align:top;border-bottom:1px solid #34312f;}
-    #discoveryAgentSection th{color:#d9c4aa;background:#2c2520;white-space:nowrap;}
-    #discoveryAgentSection td small {display:block;color:#a89f95;}
-    #discoveryAgentSection td a {color:#e4b87b;}
-    #discoveryAgentSection .da-sub {font-size:13px;color:#bbb0a4;line-height:1.5;}
-    #discoveryAgentSection .da-note-list {margin:8px 0;color:#d9c4aa;padding-left:20px;}
-    #discoveryAgentSection .da-pagination {display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;}
-    @media(max-width:620px){#discoveryAgentSection .da-hero,#discoveryAgentSection .da-card{padding:12px;}#discoveryAgentSection .da-grid{grid-template-columns:repeat(2,minmax(0,1fr));}#discoveryAgentSection .da-stat strong{font-size:18px;}#discoveryAgentSection .da-controls label{max-width:none;flex-basis:100%;}}
-  </style>
-  <div class="da-hero">
-    <div class="da-kicker">RII · PRIVATE RESEARCH</div>
-    <h2>AI Trading Lab</h2>
-    <p>Smart Discovery learning · 24h outcomes · Paper portfolio</p>
-    <div class="da-toolbar"><span data-da-model class="da-status">Loading model…</span><button type="button" data-da-reload>↻ Refresh</button></div>
-    <p data-da-sync class="da-sub" role="status" aria-live="polite"></p>
-    <p class="da-sub"><span data-da-live-status class="da-status">Waiting for quotes…</span> · Refresh every second while visible; provider data may be cached. Live estimates do not change saved trades or 24h outcomes.</p>
-  </div>
-  <div class="da-grid" data-da-overview></div>
+<style>
+#discoveryAgentSection{--da-bg:#19191b;--da-card:#222123;--da-border:#504539;--da-fg:#f6eee2;--da-muted:#bdb2a4;--da-gold:#eac18a;color:var(--da-fg);min-width:0}
+#discoveryAgentSection [hidden]{display:none!important}
+#discoveryAgentSection .da-hero{position:relative;overflow:hidden;padding:clamp(16px,2.5vw,25px);border:1px solid #75583a;border-radius:20px;background:radial-gradient(ellipse at 92% 10%,#a5753438,transparent 58%),#19191a;margin:0 0 15px}
+#discoveryAgentSection .da-hero-top,#discoveryAgentSection .da-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#discoveryAgentSection .da-hero h2{margin:0;font-size:clamp(23px,3vw,32px);line-height:1.15}
+#discoveryAgentSection h3{margin:0;font-size:18px}
+#discoveryAgentSection h4{margin:0;font-size:15px}
+#discoveryAgentSection .da-sub,#discoveryAgentSection small{color:var(--da-muted);font-size:12px;line-height:1.5}
+#discoveryAgentSection .da-kicker{color:var(--da-gold);font-size:11px;letter-spacing:.09em;font-weight:700}
+#discoveryAgentSection .da-live{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;color:#ddd0bf;font-size:13px;font-variant-numeric:tabular-nums}
+#discoveryAgentSection .da-dot{width:7px;height:7px;border-radius:50%;background:#dfa963;box-shadow:0 0 9px #dfaa6370;flex:none}
+#discoveryAgentSection .da-dot[data-state="live"]{background:#83d6aa;box-shadow:0 0 8px #83d6aa80;animation:da-pulse 2s infinite}
+@keyframes da-pulse{50%{box-shadow:0 0 0 5px #83d6aa18}}
+#discoveryAgentSection .da-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+#discoveryAgentSection .da-stat{background:#232224;border:1px solid #494039;border-radius:13px;padding:14px;min-width:0}
+#discoveryAgentSection .da-stat span{font-size:12px;color:#c5b9ab;display:block}
+#discoveryAgentSection .da-stat strong{display:block;margin-top:6px;font-size:clamp(19px,2vw,26px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#discoveryAgentSection .da-hero .da-grid{margin-bottom:3px}
+#discoveryAgentSection .da-stat:first-child{background:linear-gradient(145deg,#382c20,#252324);border-color:#80613e}
+#discoveryAgentSection .da-nav{display:flex;gap:5px;flex-wrap:wrap;padding:6px;margin:0 0 12px;background:#1a191b;border:1px solid #453d34;border-radius:13px}
+#discoveryAgentSection .da-nav button{flex:1;min-width:105px;border:1px solid transparent;background:transparent;color:#c7baab;box-shadow:none;padding:11px 8px;font-size:13px;font-weight:650;border-radius:9px;white-space:nowrap;cursor:pointer}
+#discoveryAgentSection .da-nav button[aria-pressed="true"]{background:#3c2f22;border-color:#96754d;color:#ffe1b6}
+#discoveryAgentSection .da-nav button:hover{border-color:#6f5539}
+#discoveryAgentSection .da-card{border:1px solid #494138;background:#19191b;border-radius:15px;padding:clamp(12px,2vw,18px);margin:12px 0;min-width:0}
+#discoveryAgentSection .da-trade-grid,#discoveryAgentSection .da-strategy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+#discoveryAgentSection .da-trade,#discoveryAgentSection .da-strategy{border:1px solid #504337;border-radius:14px;background:linear-gradient(130deg,#282420,#1c1c1e 64%);padding:14px;min-width:0}
+#discoveryAgentSection .da-trade-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#discoveryAgentSection .da-token{min-width:0;display:grid;gap:3px}
+#discoveryAgentSection a{color:var(--da-gold);text-decoration:none}
+#discoveryAgentSection .da-token a{font-size:16px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#discoveryAgentSection .da-token small{font-size:11px}
+#discoveryAgentSection .da-result{text-align:right;font-size:20px;font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap}
+#discoveryAgentSection .da-result small{display:block;font-weight:500}
+#discoveryAgentSection .da-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+#discoveryAgentSection .da-metric{border-top:1px solid #494038;padding:8px 0 0;min-width:0}
+#discoveryAgentSection .da-metric span{display:block;font-size:11px;color:var(--da-muted)}
+#discoveryAgentSection .da-metric strong{display:block;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:3px}
+#discoveryAgentSection .da-quote-note{display:block;font-size:11px;color:#c6a579;line-height:1.35;min-height:15px;margin-top:5px}
+#discoveryAgentSection details{margin-top:8px;border-top:1px solid #403a34;padding-top:8px}
+#discoveryAgentSection summary{cursor:pointer;color:#dcb277;font-size:12px;font-weight:600}
+#discoveryAgentSection details p{font-size:12px;color:var(--da-muted);line-height:1.5;margin:6px 0}
+#discoveryAgentSection .da-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}
+#discoveryAgentSection .da-controls label{display:grid;min-width:0;gap:5px;flex:1;max-width:380px;color:#d9c4aa;font-size:13px}
+#discoveryAgentSection .da-controls input{width:100%;min-width:0;box-sizing:border-box;height:42px}
+#discoveryAgentSection .da-status{color:var(--da-gold);font-weight:650}
+#discoveryAgentSection .da-positive{color:#8ad6a8!important}
+#discoveryAgentSection .da-negative{color:#ff9797!important}
+#discoveryAgentSection .da-table-wrap{overflow:auto;width:100%;max-width:100%;border:1px solid #403a34;border-radius:12px;margin-top:12px}
+#discoveryAgentSection table{width:100%;min-width:660px;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#discoveryAgentSection th,#discoveryAgentSection td{text-align:left;padding:11px 10px;vertical-align:top;border-bottom:1px solid #34312f}
+#discoveryAgentSection th{color:#e0c8aa;background:#2c2520;white-space:nowrap}
+#discoveryAgentSection td small{display:block;color:#a89f95}
+#discoveryAgentSection .da-pagination{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px}
+#discoveryAgentSection .da-note-list{padding-left:22px;color:#d9c4aa;font-size:13px}
+#discoveryAgentSection .da-strategy-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#discoveryAgentSection .da-strategy .da-metrics{gap:7px}
+#discoveryAgentSection .da-strategy .da-result{text-align:left;margin:12px 0}
+#discoveryAgentSection .da-soft-panel{border:1px solid #403a34;background:#211e1c;padding:12px;border-radius:10px;margin:12px 0}
+#discoveryAgentSection .da-empty{padding:18px;color:var(--da-muted);text-align:center;border:1px dashed #504437;border-radius:10px;grid-column:1/-1}
+@media(max-width:980px){#discoveryAgentSection .da-strategy-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){#discoveryAgentSection .da-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#discoveryAgentSection .da-trade-grid,#discoveryAgentSection .da-strategy-grid{grid-template-columns:1fr}#discoveryAgentSection .da-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#discoveryAgentSection .da-nav button{min-width:0;white-space:normal}#discoveryAgentSection .da-controls label{max-width:none;flex-basis:100%}#discoveryAgentSection .da-hero-top{align-items:flex-start}#discoveryAgentSection .da-hero-top button{min-height:40px}}
+@media(prefers-reduced-motion:reduce){#discoveryAgentSection .da-dot{animation:none!important}}
+</style>
+<div class="da-hero">
+  <div class="da-hero-top"><div><div class="da-kicker">PAPER TRADING</div><h2>AI Trading Lab</h2></div><div class="da-toolbar"><span data-da-paper-status class="da-status">Loading…</span><button type="button" data-da-toggle disabled>Start paper trading</button></div></div>
+  <div class="da-grid" data-da-portfolio></div>
+  <div class="da-live"><span data-da-live-dot class="da-dot"></span><span data-da-live-status>Waiting for market data…</span><button type="button" data-da-reload>↻ Refresh</button></div>
+  <div class="da-sub" data-da-sync role="status" aria-live="polite"></div>
+  <div class="da-sub" data-da-value-status></div>
+</div>
+<nav class="da-nav" aria-label="Trading lab sections">
+  <button type="button" data-da-view="portfolio" aria-pressed="true">Portfolio</button>
+  <button type="button" data-da-view="watch" aria-pressed="false">Tracked coins</button>
+  <button type="button" data-da-view="strategies" aria-pressed="false">Strategies</button>
+  <button type="button" data-da-view="learning" aria-pressed="false">AI Learning</button>
+  <button type="button" data-da-view="settings" aria-pressed="false">Settings</button>
+</nav>
+<div data-da-page-view="portfolio">
   <article class="da-card">
-    <h3>Daily learning</h3>
-    <div class="da-grid" data-da-daily></div>
-    <p data-da-validation class="da-sub"></p>
-    <h3>Observed signals on losses over 50%</h3>
-    <ul class="da-note-list" data-da-loss></ul>
-    <p class="da-sub">Association only, not proof of cause. Ranking activates only after the positive-return and severe-loss models both beat their respective held-out baselines.</p>
+    <div class="da-toolbar"><h3>Open positions <span data-da-open-count class="da-status"></span></h3><span class="da-sub">Virtual trades only</span></div>
+    <div class="da-trade-grid" data-da-positions></div>
   </article>
   <article class="da-card">
-    <div class="da-toolbar"><h3>Paper portfolio</h3><span data-da-paper-status class="da-status">Loading…</span></div>
-    <div class="da-controls">
-      <label>Starting virtual balance ($)<input type="number" step="0.01" min="0.01" max="100000000" data-da-budget placeholder="Enter your test budget"></label>
-      <button type="button" data-da-toggle disabled>Start paper trading</button>
-    </div>
-    <div class="da-grid" data-da-portfolio></div>
-    <p class="da-sub">Paper experiment: max 4 positions; 1% assumed cost per side. Default exits: −25% estimated P&amp;L, +60% target, trailing stop, rising insider/linked signal, liquidity down &gt;50%, or 24h. A validated variant can adjust future paper entries. Paper-only top 10 limit is 30%; public discovery gates are unchanged. Stale or zero-liquidity marks are excluded.</p>
-    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Status</th><th>Cost</th><th>Entry price</th><th>Current price</th><th>Current MC</th><th>Live value / proceeds</th><th>P&amp;L</th><th>Buy / sell time</th><th>Entry / exit decision</th></tr></thead><tbody data-da-positions></tbody></table></div>
+    <div class="da-toolbar"><h3>Closed trades <span data-da-closed-count class="da-status"></span></h3><span class="da-sub">Result at sale is fixed</span></div>
+    <div data-da-trade-history class="da-trade-grid"></div>
+    <div class="da-pagination"><button data-da-closed-prev type="button" disabled>Previous</button><span data-da-closed-page>1 / 1</span><button data-da-closed-next type="button" disabled>Next</button></div>
+  </article>
+</div>
+<div data-da-page-view="watch" hidden>
+  <article class="da-card"><div class="da-toolbar"><h3>Tracked coins</h3><span data-da-watch-count class="da-sub"></span></div>
+    <p class="da-sub">Compare the MC and price at first detection with the latest quote. The 24h return never changes once measured.</p>
+    <div data-da-signals class="da-trade-grid"></div>
+    <div class="da-pagination"><button data-da-prev type="button" disabled>Previous</button><span data-da-page>1 / 1</span><button data-da-next type="button" disabled>Next</button></div>
+  </article>
+</div>
+<div data-da-page-view="strategies" hidden>
+  <article class="da-card"><div class="da-toolbar"><h3>Strategy experiments</h3><span class="da-status" data-da-strategy-state></span></div>
+    <p class="da-sub">Nine separate virtual portfolios. Each starts with the same budget; the balances are not added together.</p>
+    <div class="da-strategy-grid" data-da-strategies></div>
+    <details><summary>How the AI selects a strategy</summary><p>Selection requires at least 40 matched trades across four dates and independent chronological validation. Until then all results are experiments, not a confirmed winner.</p></details>
+  </article>
+</div>
+<div data-da-page-view="learning" hidden>
+  <article class="da-card">
+    <div class="da-toolbar"><h3>Learning progress</h3><span class="da-status" data-da-model>Loading…</span></div>
+    <div class="da-grid" data-da-overview></div><p class="da-sub" data-da-validation></p>
+    <details><summary>Latest daily review · 23:00 Bratislava</summary><div class="da-grid" data-da-daily></div></details>
+    <details><summary>Observed signals on losses over 50%</summary><ul class="da-note-list" data-da-loss></ul><p>Associations are not proof of cause.</p></details>
   </article>
   <article class="da-card">
-    <h3>Strategy experiments</h3>
-    <p data-da-strategy-state class="da-status" role="status"></p>
-    <p class="da-sub">Nine independent paper portfolios start with the same virtual budget; balances are separate, not combined. Each tests a position size and exit rules. Selection requires at least 40 matched trades across four dates and independent chronological validation. No real orders.</p>
-    <div class="da-table-wrap"><table><thead><tr><th>Variant</th><th>Position size</th><th>Stop / target</th><th>Insider / linked exit threshold</th><th>Open / closed</th><th>Est. equity</th><th>Realized P&amp;L</th></tr></thead><tbody data-da-strategies></tbody></table></div>
+    <h3>What is the AI learning?</h3>
+    <p class="da-sub">X activity, exact CA, website evidence, domain registration and wallet risks are compared with measured 24h outcomes. Unknown data is never a verified result.</p>
+    <div class="da-table-wrap"><table><thead><tr><th>Signal</th><th>Samples</th><th>Up</th><th>Loss &gt;50%</th><th>Median return</th></tr></thead><tbody data-da-aspects></tbody></table></div>
   </article>
+</div>
+<div data-da-page-view="settings" hidden>
   <article class="da-card">
-    <h3>Project &amp; wallet signals · 24h outcomes</h3>
-    <p class="da-sub">Compares X activity, exact CA, website evidence, domain registration facts and wallet risk bands. Missing data is not treated as verified. Associations are not proof of cause or future returns.</p>
-    <div class="da-table-wrap"><table><thead><tr><th>Observed aspect</th><th>Samples</th><th>Up</th><th>Loss &gt;50%</th><th>Median return</th></tr></thead><tbody data-da-aspects></tbody></table></div>
+    <h3>Paper account</h3>
+    <div class="da-controls"><label>Starting virtual balance ($)<input type="number" step="0.01" min="0.01" max="100000000" data-da-budget placeholder="Enter your test budget"></label></div>
+    <p class="da-sub">Set the budget before starting your first test. Start or pause the simulation using the button above.</p>
+    <details><summary>Paper trading rules</summary><p>Maximum four positions; assumed 1% cost per side. Default exits: −25% estimated P&amp;L, +60% target, trailing stop, rising insider/linked signal, liquidity down &gt;50%, or 24h. A validated strategy can change future paper entries. Paper-only top 10 limit is 30%; public discovery gates are unchanged. Stale or zero-liquidity marks are not treated as fresh fills.</p></details>
   </article>
-  <article class="da-card">
-    <h3>Wallet (read-only)</h3>
-    <div class="da-controls"><label>Public Solana address<input type="text" maxlength="44" minlength="32" autocomplete="off" spellcheck="false" data-da-wallet placeholder="Public address only"></label><button type="button" data-da-save-wallet disabled>Save address</button><a data-da-wallet-link hidden target="_blank" rel="noopener noreferrer">Open Solscan ↗</a></div>
-    <p class="da-sub">Live execution is not enabled. Never enter a seed phrase or private key here.</p>
-  </article>
-  <article class="da-card">
-    <div class="da-toolbar"><h3>First announced tokens · 24h results</h3><span class="da-sub">MC $10K–$500K · Bundle / insider / linked ≤ 6% each · ATH drop ≤ 60%</span></div>
-    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Announced</th><th>Entry MC</th><th>Entry price</th><th>Current MC</th><th>Current price</th><th>24h MC</th><th>24h price Δ</th><th>Observed risk signals</th></tr></thead><tbody data-da-signals></tbody></table></div>
-    <div class="da-pagination"><button data-da-prev type="button" disabled>Previous</button><span data-da-page>1</span><button data-da-next type="button" disabled>Next</button></div>
-  </article>
+  <article class="da-card"><h3>Wallet (read-only)</h3><div class="da-controls"><label>Public Solana address<input type="text" maxlength="44" minlength="32" autocomplete="off" spellcheck="false" data-da-wallet placeholder="Public address only"></label><button type="button" data-da-save-wallet disabled>Save address</button><a data-da-wallet-link hidden target="_blank" rel="noopener noreferrer">Open Solscan ↗</a></div><p class="da-sub">No real orders. Never enter a seed phrase or private key.</p></article>
+</div>
 </section>
 
 
@@ -7981,7 +8027,7 @@ const fields = {
 
 <script src="admin-rugmemory.js?v=7" defer></script>
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
-<script src="admin-discovery-agent.js?v=5"></script>
+<script src="admin-discovery-agent.js?v=6"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
