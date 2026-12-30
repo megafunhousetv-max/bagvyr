@@ -261,7 +261,7 @@ async function run(previous:any){
    if(daily.data){learning.observed_today=daily.data.observed||0;learning.features_today=daily.data.features_ready||0;}
  }catch(e){learning.status="tracking_delayed";console.error("Discovery learning collection",str((e as Error).message,200));}
  const completeRows=rows.filter(complete);
- const published=completeRows.filter(r=>r.score>=MIN_SCORE).map(r=>({...r,learning_rank:learningRank(r,model)}));
+ const published=completeRows.filter(r=>r.score>=MIN_SCORE&&r.ath_drop<=60).map(r=>({...r,learning_rank:learningRank(r,model)}));
  // Validated learning can adjust ordering only; it cannot change risk values, eligibility or thresholds.
  published.sort((a,b)=>(b.learning_rank??-1)-(a.learning_rank??-1)||(b.score??-1)-(a.score??-1)||b.volume_24h_usd-a.volume_24h_usd);
  return {items:published,sources,candidates:total,market_checked:candidates.length,market_ready:eligible.length,verified_ready:published.length,pending_count:Math.max(0,eligible.length-completeRows.length),scanned,scans_last_hour:startedHour+chosen.length,scan_limit_hour:HOURLY_SCAN_LIMIT,learning,updated_at:new Date().toISOString(),interval_seconds:120,risk_valid_minutes:60};
