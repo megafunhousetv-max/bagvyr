@@ -3488,6 +3488,7 @@ main:has(#dashboard:not([hidden])) > header {
 
 <link rel="stylesheet" href="launch-promo.css?v=2">
   <link rel="stylesheet" href="noir-admin.css?v=3">
+<link rel="stylesheet" href="kol-intelligence.css?v=1">
 </head>
 
 <body>
@@ -3760,6 +3761,7 @@ aria-controls="premiumSection"
   <span>RII Studio</span>
 </button>
 
+<button type="button" class="admin-nav-button" data-admin-section="kol-intelligence" aria-controls="kolIntelligenceSection"><span class="nav-icon" aria-hidden="true">◎</span><span>KOL Intelligence</span></button>
 <button
   type="button"
   class="admin-nav-button"
@@ -3975,6 +3977,11 @@ aria-controls="premiumSection"
   </div>
 </section>
 
+<section id="kolIntelligenceSection" class="admin-section ki-shell" aria-label="KOL Intelligence" hidden>
+  <div class="ki-hero"><div class="ki-kicker">ADMIN CONTROLS</div><h2>KOL Intelligence</h2><p>Manage who can access the public-wallet leaderboard.</p>
+  <div class="ki-controls"><label>Visibility<select id="kolIntelligenceMode" class="ki-select"><option value="admin">Admin only</option><option value="premium">Premium users</option><option value="public">Everyone (public)</option></select></label><button id="kolIntelligenceSave" class="ki-button ki-button-primary" type="button">Save access</button><button id="kolIntelligenceRefresh" class="ki-button" type="button">Refresh verified profiles</button></div><p id="kolIntelligenceStatus" class="ki-muted" role="status">Loading access settings…</p></div>
+  <div id="kolIntelligenceContent" class="ki-shell"></div>
+</section>
 <section id="discoveryAgentSection" class="admin-section" aria-label="AI Trading Lab" hidden>
 <style>
 #discoveryAgentSection{--da-bg:#19191b;--da-card:#222123;--da-border:#504539;--da-fg:#f6eee2;--da-muted:#bdb2a4;--da-gold:#eac18a;color:var(--da-fg);min-width:0}
@@ -4891,6 +4898,7 @@ const adminSections = {
   "rug-memory": $("rugMemoryAdminSection"),
   telegram: $("telegramSection"),
   rii: $("riiSection"),
+  "kol-intelligence": $("kolIntelligenceSection"),
   "discovery-agent": $("discoveryAgentSection"),
   youtube: $("youtubeSection"),
   support: $("supportSection"),
@@ -4912,6 +4920,7 @@ const adminTitles = {
   "rug-memory": "Rug Memory",
   telegram: "Telegram",
   rii: "RII Studio",
+  "kol-intelligence": "KOL Intelligence",
   "discovery-agent": "AI Trading Lab",
   youtube: "YouTube",
   support: "Support",
@@ -8027,6 +8036,7 @@ const fields = {
 
 <script src="admin-rugmemory.js?v=7" defer></script>
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
+<script src="kol-intelligence.js?v=1"></script>
 <script src="admin-discovery-agent.js?v=6"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
