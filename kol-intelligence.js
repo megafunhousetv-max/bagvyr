@@ -23,6 +23,21 @@ function detail(row){
  d.append(el("p","ki-muted",row.wallet_mention?"Exact wallet text found in X "+row.wallet_mention+"; this does not establish control.":"Public wallet attribution by Binance. X account was independently reached; control of this wallet is not independently proven."));
  d.append(el("p","ki-muted","X verified: "+date(row.x_verified_at)));
  const wal=el("div","ki-address");wal.append(external(row.wallet,"https://solscan.io/account/"+row.wallet));d.append(wal);
+ const chain=row.onchain_evidence;
+ if(chain){
+  const ev=el("div","ki-tokens");ev.append(el("strong","","Observed on-chain trades"),el("small","ki-muted",chain.coverage||"Stored finalized transactions only"));
+  const trades=(Array.isArray(chain.recent_trades)?chain.recent_trades:[]).filter(t=>CA.test(t.mint||"")&&/^[1-9A-HJ-NP-Za-km-z]{64,100}$/.test(t.signature||""));
+  ev.append(el("small","ki-muted",fmt(chain.observed_trade_count)+" recorded trade events · up to 6 shown"));
+  for(const t of trades){const r=el("div","ki-token");r.style.flexWrap="wrap";const token=scanner({contract:t.mint,symbol:short(t.mint)});const label=el("span","",String(t.side||"").toUpperCase()+" · "+date(t.block_time));r.append(token,label,external("Tx ↗","https://solscan.io/tx/"+t.signature));ev.append(r)}
+  if(!trades.length)ev.append(el("small","ki-muted","No finalized trades in our stored sample; not proof of no trading."));
+  const risks=(Array.isArray(chain.token_risk_events)?chain.token_risk_events:[]).filter(t=>CA.test(t.mint||""));
+  for(const t of risks){const r=el("div","ki-token");r.append(scanner({contract:t.mint,symbol:short(t.mint)}),el("span","",String(t.event_type||"").replaceAll("_"," ")+" · "+date(t.occurred_at)));ev.append(r)}
+  if(risks.length)ev.append(el("small","ki-muted","Token-level signals only. They do not establish misconduct by the wallet."));
+  const holdings=(Array.isArray(chain.fresh_holdings)?chain.fresh_holdings:[]).filter(t=>CA.test(t.mint||"")&&Number.isFinite(Date.parse(t.holding_checked_at))&&Date.now()-Date.parse(t.holding_checked_at)<86400000);
+  ev.append(el("strong","","Observed token holdings"));for(const t of holdings){const r=el("div","ki-token");r.append(scanner({contract:t.mint,symbol:short(t.mint)}),el("span","",fmt(t.current_amount)+" tokens · "+date(t.holding_checked_at)));ev.append(r)}
+  if(!holdings.length)ev.append(el("small","ki-muted","No fresh SPL holding snapshot available. Not treated as zero."));
+  d.append(ev);
+ }
  const ts=(Array.isArray(row.top_tokens)?row.top_tokens:[]).filter(t=>CA.test(t.contract||""));if(ts.length){const p=el("div","ki-tokens");p.append(el("strong","","Top reported PnL tokens"));for(const t of ts){const a=el("div","ki-token");a.append(scanner(t),el("span","",usd(t.pnl_usd)));p.append(a)}d.append(p)}
  const h=(Array.isArray(row.pnl_history)?row.pnl_history:[]).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&number(x.pnl_usd)!==null);if(h.length>1){const block=el("div","ki-history");block.append(el("strong","","Daily realized PnL"),el("small","ki-muted",h[0].date+" – "+h[h.length-1].date));const bars=el("div","ki-bars");bars.setAttribute("role","img");bars.setAttribute("aria-label","Daily reported realized PnL chart");const m=Math.max(...h.map(x=>Math.abs(x.pnl_usd)),1);for(const x of h){const span=el("span",x.pnl_usd>=0?"ki-up":"ki-down");span.style.height=Math.max(2,Math.abs(x.pnl_usd)/m*100)+"%";span.title=x.date+": "+usd(x.pnl_usd);bars.append(span)}block.append(bars);d.append(block)}
  return d;
