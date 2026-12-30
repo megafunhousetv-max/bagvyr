@@ -79,44 +79,88 @@
     return {nodes, edges, components, byId, clusters: cluster, provider};
   }
 
+  // Compact circle packing: proximity is purely a visual layout choice.
+  // Linked components are packed separately; provider rows have no inferred links.
+  function pack(items, gap) {
+    const placed = [];
+    for (const item of items) {
+      let x = 0, y = 0;
+      if (placed.length) {
+        const step = Math.max(5, Math.min(12, item.r * 0.3));
+        const bound = Math.max(...placed.map(p => Math.hypot(p.x,p.y) + p.r)) + item.r + gap + step;
+        let found = false;
+        // Test a deterministic sequence of rings, placing in the first free spot.
+        // Offset every ring so we do not produce rows or spokes.
+        for (let radius=step; radius<=bound+step && !found; radius+=step) {
+          const samples=Math.max(12,Math.ceil(2*Math.PI*radius/step));
+          const offset=(radius/step)*2.399963;
+          for(let k=0;k<samples;k++) {
+            const angle=offset+k*2*Math.PI/samples;
+            const px=Math.cos(angle)*radius*1.10, py=Math.sin(angle)*radius*.95;
+            if(placed.every(p=>(px-p.x)**2+(py-p.y)**2 >= (item.r+p.r+gap)**2)) {
+              x=px; y=py; found=true; break;
+            }
+          }
+        }
+        // Guaranteed non-overlap even in a pathological distribution.
+        if(!found) x=bound+item.r+gap;
+      }
+      item.x=x;item.y=y;placed.push(item);
+    }
+    if (!placed.length) return 0;
+    const minX=Math.min(...placed.map(p=>p.x-p.r)),maxX=Math.max(...placed.map(p=>p.x+p.r));
+    const minY=Math.min(...placed.map(p=>p.y-p.r)),maxY=Math.max(...placed.map(p=>p.y+p.r));
+    const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+    for(const p of placed){p.x-=cx;p.y-=cy;}
+    return Math.max(...placed.map(p=>Math.hypot(p.x,p.y)+p.r));
+  }
+
   function layout(m) {
     const nodes = m.components.flat(), count = nodes.length;
-    const H = Math.max(480, Math.ceil(count / 11) * 86 + 60);
-    const cols = Math.max(3, Math.min(12, Math.ceil(Math.sqrt(count * W / H))));
-    const rows = Math.max(1, Math.ceil(count / cols));
-    const dx = (W - 100) / cols, dy = (H - 84) / rows;
-    const max = Math.max(0.01, ...nodes.map(n => n.percentage ?? 0));
-    const radiusCap = Math.max(15, Math.min(43, dx * 0.43, dy * 0.43));
-    nodes.forEach((n, i) => {
-      const row = Math.floor(i / cols), col = i % cols;
-      const xcol = row % 2 ? cols - 1 - col : col;
-      n.r = n.percentage === null ? 13 : 13 + (radiusCap - 13) * Math.sqrt(n.percentage / max);
-      n.x = 50 + dx * (xcol + 0.5) + Math.sin(i * 2.4) * Math.min(12, dx * 0.1);
-      n.y = 42 + dy * (row + 0.5) + Math.cos(i * 2.4) * Math.min(12, dy * 0.1);
+    const max = nodes.reduce((v,n)=>Math.max(v,n.percentage??0),0.01);
+    const radiusCap = count<=8 ? 58 : count<=30 ? 45 : count<=100 ? 36 : 28;
+    const minRadius = count<=8 ? 21 : count<=100 ? 15 : 12;
+    nodes.forEach(n => {
+      n.r = n.percentage === null ? minRadius : minRadius + (radiusCap-minRadius)*Math.sqrt(n.percentage/max);
     });
-    if (count === 1) { nodes[0].x = W / 2; nodes[0].y = H / 2; }
-    // A small bounded relaxation keeps neighbors together without overlapping.
-    // Avoid quadratic work on exceptionally large provider lists.
-    if (count <= 220) for(let iter=0; iter<85; iter++) {
-      for (const e of m.edges) {
-        const a = m.byId.get(e.a), b = m.byId.get(e.b);
-        const vx=b.x-a.x, vy=b.y-a.y, d=Math.hypot(vx,vy)||1;
-        const ideal=a.r+b.r+48;
-        const shift=Math.min(9, Math.max(-3, (d-ideal)*0.065));
-        a.x+=vx/d*shift; a.y+=vy/d*shift; b.x-=vx/d*shift; b.y-=vy/d*shift;
+    let groups;
+    if(count<=140) {
+      // The order of provider bubbles is just supply order, not common ownership.
+      if(m.provider) {
+        pack([...nodes].sort((a,b)=>b.r-a.r), 13);
+      } else {
+        groups=m.components.map(group=>{
+          // Start with most connected wallet to keep the visual center meaningful.
+          const ordered=[...group].sort((a,b)=>b.edges.length-a.edges.length||b.r-a.r);
+          const radius=pack(ordered,12);
+          return {r:radius,x:0,y:0,nodes:ordered};
+        }).sort((a,b)=>b.r-a.r);
+        pack(groups, 23);
+        for(const g of groups) for(const n of g.nodes){n.x+=g.x;n.y+=g.y;}
       }
-      for(let i=0;i<count;i++) for(let j=i+1;j<count;j++) {
-        const a=nodes[i], b=nodes[j];
-        const vx=b.x-a.x, vy=b.y-a.y, d=Math.hypot(vx,vy)||0.001;
-        const min=a.r+b.r+17;
-        if(d<min) { const push=(min-d)*0.49; a.x-=vx/d*push; a.y-=vy/d*push; b.x+=vx/d*push; b.y+=vy/d*push; }
-      }
-      for(const n of nodes) {
-        n.x=Math.max(n.r+12,Math.min(W-n.r-12,n.x));
-        n.y=Math.max(n.r+12,Math.min(H-n.r-12,n.y));
-      }
+    } else {
+      // Bounded-cost compact grid for very large data sets, preserving every wallet.
+      const cols=Math.ceil(Math.sqrt(count*1.6)),spacing=radiusCap*2+14;
+      nodes.forEach((n,i)=>{n.x=(i%cols)*spacing+(Math.floor(i/cols)%2)*spacing*.25;n.y=Math.floor(i/cols)*spacing*.91;});
     }
-    return H;
+    if(!count){m.width=560;return 340;}
+    // Fit the tight bounding box instead of the previous fixed, sparse 1000px grid.
+    const bounds=()=>({
+      minX:Math.min(...nodes.map(n=>n.x-n.r)),maxX:Math.max(...nodes.map(n=>n.x+n.r)),
+      minY:Math.min(...nodes.map(n=>n.y-n.r)),maxY:Math.max(...nodes.map(n=>n.y+n.r))
+    });
+    let {minX,maxX,minY,maxY}=bounds();
+    if(count>1&&maxY-minY>maxX-minX){
+      for(const n of nodes){const x=n.x;n.x=n.y;n.y=-x;}
+      ({minX,maxX,minY,maxY}=bounds());
+    }
+    const pad=count<=8?38:34;
+    const width=Math.max(count<=8?350:440,Math.ceil(maxX-minX+pad*2));
+    const height=Math.max(count<=8?280:340,Math.ceil(maxY-minY+pad*2));
+    const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+    for(const n of nodes){n.x=n.x-cx+width/2;n.y=n.y-cy+height/2;n.fx=n.x;n.fy=n.y;}
+    m.width=width;
+    return height;
   }
 
   const el = (tag, cls, value) => {
@@ -128,7 +172,8 @@
   };
   function mount(host, config={}) {
     if (!host) return;
-    const m=model(config), H=layout(m);
+    if(typeof host.__riMapStop==="function") host.__riMapStop();
+    const m=model(config), H=layout(m), width=m.width || W;
     host.replaceChildren();
     const card=el("section","ri-map-card");
     const header=el("div","ri-map-header");
@@ -145,24 +190,37 @@
     }
 
     const stage=el("div","ri-map-stage"), world=el("div","ri-map-world");
-    stage.style.setProperty("--ri-map-aspect", W+" / "+H);
-    world.style.aspectRatio=W+" / "+H;
-    world.style.maxWidth="calc(100cqh * "+(W/H)+")";
+    stage.style.setProperty("--ri-map-height", (m.nodes.length<=8?350:m.nodes.length<=30?440:520)+"px");
+    stage.classList.add("ri-map-paused");
+    if(m.provider) stage.classList.add("ri-map-provider");
+    world.style.aspectRatio=width+" / "+H;
+    world.style.maxWidth="calc(100cqh * "+(width/H)+")";
     world.setAttribute("role","group"); world.setAttribute("aria-label","Wallet network. Select a bubble to see wallet details.");
     const edgeEls=[];
-    for(const e of m.edges) {
-      const a=m.byId.get(e.a), b=m.byId.get(e.b), line=el("div","ri-map-edge ri-map-edge-"+e.kind);
-      const angle=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
-      line.style.left=a.x/W*100+"%"; line.style.top=a.y/H*100+"%";
-      line.style.width=Math.hypot(b.x-a.x,b.y-a.y)/W*100+"%";
-      line.style.transform="rotate("+angle+"deg)";
-      line.setAttribute("aria-hidden","true"); world.append(line); edgeEls.push([e,line]);
+    function placeEdge(e,line) {
+      const a=m.byId.get(e.a),b=m.byId.get(e.b);
+      const dx=b.fx-a.fx,dy=b.fy-a.fy;
+      const distance=Math.hypot(dx,dy),trim=Math.min(distance/2,a.r),end=Math.min(distance/2,b.r);
+      const ux=distance?dx/distance:0,uy=distance?dy/distance:0;
+      line.style.left=(a.fx+ux*trim)/width*100+"%";
+      line.style.top=(a.fy+uy*trim)/H*100+"%";
+      line.style.width=Math.max(0,distance-trim-end)/width*100+"%";
+      line.style.transform="rotate("+Math.atan2(dy,dx)*180/Math.PI+"deg)";
+    }
+    for(const [i,e] of m.edges.entries()) {
+      const line=el("div","ri-map-edge ri-map-edge-"+e.kind);
+      line.style.setProperty("--ri-map-delay",-(i%11)*.29+"s");
+      placeEdge(e,line);
+      line.setAttribute("aria-hidden","true");world.append(line);edgeEls.push([e,line]);
     }
     const detail=el("div","ri-map-detail"), nodeEls=new Map();
+    let selectedAddress=null;
     function select(n) {
+      selectedAddress=n.address;
       for(const [address,b] of nodeEls) {
         const selected=address===n.address;
         b.classList.toggle("ri-map-selected",selected);
+        b.classList.toggle("ri-map-neighbor-node",!selected&&n.edges.some(e=>e.a===address||e.b===address));
         b.setAttribute("aria-pressed",String(selected));
       }
       for(const [e,line] of edgeEls) line.classList.toggle("ri-map-edge-selected",e.a===n.address||e.b===n.address);
@@ -189,12 +247,16 @@
     }
     m.nodes.forEach((n,i)=>{
       const b=button("","ri-map-node"+(n.percentage===null?" ri-map-unknown":"")+(n.connected||m.provider?" ri-map-signal":""),()=>select(n));
-      b.style.left=n.x/W*100+"%";b.style.top=n.y/H*100+"%";b.style.width=n.r*2/W*100+"%";
-      b.style.setProperty("--ri-map-color",n.color); b.style.setProperty("--ri-map-delay",i%9*0.28+"s");
+      b.style.left=n.x/width*100+"%";b.style.top=n.y/H*100+"%";b.style.width=n.r*2/width*100+"%";
+      b.style.setProperty("--ri-map-color",n.color); b.style.setProperty("--ri-map-delay",-(i%9)*0.28+"s");
       b.title=short(n.address)+" · "+n.holding+" · "+n.role;
       b.setAttribute("aria-label",n.role+" "+n.address+", "+n.holding);
       b.setAttribute("aria-pressed","false");
-      if(n.percentage!==null && n.r>=26 && n.percentage>=0.01) b.append(el("span","ri-map-node-label",pct(n.percentage)));
+      b.addEventListener("pointerenter",()=>{n.hovered=true;});
+      b.addEventListener("pointerleave",()=>{n.hovered=false;});
+      b.addEventListener("focus",()=>{n.focused=true;});
+      b.addEventListener("blur",()=>{n.focused=false;});
+      if(n.percentage!==null && n.r>=21 && n.percentage>=0.01) b.append(el("span","ri-map-node-label",pct(n.percentage)));
       world.append(b);nodeEls.set(n.address,b);
     });
     stage.append(world);
@@ -208,7 +270,64 @@
     const zoom=f=>{scale=Math.max(0.75,Math.min(3,scale*f));apply();};
     const minus=button("−","ri-map-control",()=>zoom(1/1.3)), plus=button("+","ri-map-control",()=>zoom(1.3)), reset=button("Reset","ri-map-control",()=>{scale=1;tx=ty=0;apply();});
     minus.setAttribute("aria-label","Zoom out");plus.setAttribute("aria-label","Zoom in");
-    controls.append(minus,plus,reset);stage.append(controls);
+    const motion=button("Ⅱ","ri-map-control ri-map-motion",()=>{manualPause=!manualPause;refreshMotion();});
+    motion.setAttribute("aria-label","Pause or resume map animations");
+    controls.append(minus,plus,reset,motion);stage.append(controls);
+
+    // One animation clock keeps actual line endpoints synchronized with drifting
+    // bubbles. Stop the clock off-screen and on disposal. No network activity.
+    const reduced=typeof window!=="undefined"&&window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const canMove=typeof requestAnimationFrame==="function"&&m.nodes.length<=140&&m.edges.length<=360;
+    let manualPause=false,visible=false,raf=0,last=0,observer=null,disposed=false;
+    const moveNodes=t=>{
+      for(const [i,n] of m.nodes.entries()){
+        if(n.hovered||n.focused||n.address===selectedAddress)continue;
+        const phase=i*2.399963,amp=n.r>26?3.5:2.7;
+        n.fx=n.x+Math.sin(t*.92+phase)*amp+Math.cos(t*1.31+phase)*1.3;
+        n.fy=n.y+Math.cos(t*.74+phase)*amp+Math.sin(t*1.14+phase)*1.3;
+        const b=nodeEls.get(n.address);
+        b.style.left=n.fx/width*100+"%";b.style.top=n.fy/H*100+"%";
+      }
+      for(const [e,line] of edgeEls)placeEdge(e,line);
+    };
+    const stopMotion=()=>{
+      if(raf&&typeof cancelAnimationFrame==="function")cancelAnimationFrame(raf);
+      raf=0;stage.classList.add("ri-map-paused");
+    };
+    function dispose(){
+      disposed=true;stopMotion();observer?.disconnect();
+      reduced?.removeEventListener?.("change",refreshMotion);
+      if(host.__riMapStop===dispose)delete host.__riMapStop;
+    }
+    function frame(ms){
+      raf=0;
+      if(!stage.isConnected){dispose();return;}
+      if(disposed||manualPause||reduced?.matches||!visible)return;
+      if(ms-last>=33){moveNodes(ms/1000);last=ms;}
+      raf=requestAnimationFrame(frame);
+    }
+    function refreshMotion(){
+      stopMotion();
+      const paused=manualPause||!!reduced?.matches;
+      motion.textContent=paused?"▶":"Ⅱ";
+      motion.setAttribute("aria-pressed",String(paused));
+      motion.title=reduced?.matches?"Motion reduced by device settings":paused?"Resume animations":"Pause animations";
+      if(disposed||paused||!visible)return;
+      stage.classList.remove("ri-map-paused");
+      if(canMove)raf=requestAnimationFrame(frame);
+    }
+    host.__riMapStop=dispose;
+    if(typeof IntersectionObserver==="function"){
+      observer=new IntersectionObserver(entries=>{
+        if(!stage.isConnected){dispose();return;}
+        visible=!!entries[0]?.isIntersecting;refreshMotion();
+      },{threshold:.01});
+      observer.observe(stage);
+    }else{
+      visible=true;refreshMotion();
+    }
+    reduced?.addEventListener?.("change",refreshMotion);
+    refreshMotion();
     stage.addEventListener("pointerdown",e=>{
       if(e.button!==0||e.target.closest("button"))return;
       drag={x:e.clientX-tx,y:e.clientY-ty,id:e.pointerId};
@@ -231,8 +350,8 @@
     }
     if(m.nodes.some(n=>n.percentage===null)) entry("ri-map-mark-unknown","Holding unavailable");
     card.append(stage,legend,detail,el("p","ri-map-foot",m.provider?
-      "No lines are drawn without relationship evidence. Bubble size compares supplied percentages, not wallet ownership.":
-      "Sampled records only. Group colors and links do not prove common ownership or bundle membership. Holding snapshots may differ in time."));
+      "Proximity is for readability only; no lines are drawn without relationship evidence. Bubble size follows supplied percentages.":
+      "Sampled records only. Animated links depict recorded relationships, not live transfers. Colors and links do not prove common ownership or bundle membership."));
     const focused=m.byId.get(config.focus) || m.nodes.find(n=>n.connected) || [...m.nodes].sort((a,b)=>(b.percentage??-1)-(a.percentage??-1))[0];
     select(focused); apply();
   }
