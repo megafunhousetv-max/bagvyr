@@ -4115,11 +4115,12 @@ aria-controls="premiumSection"
     <div class="da-metric"><span>Actual SOL balance</span><strong data-lt-sol>—</strong></div>
     <div class="da-metric"><span>Token holdings</span><strong data-lt-count>—</strong></div>
     <div class="da-metric"><span>Execution</span><strong>Locked · no live orders</strong></div>
-    <div class="da-metric"><span>Jupiter route key</span><strong data-lt-route>—</strong></div>
+    <div class="da-metric"><span>Jupiter connection</span><strong data-lt-route>—</strong></div>
   </div>
   <p class="da-sub" style="overflow-wrap:anywhere">Wallet: <span data-lt-address>—</span> <a data-lt-explorer hidden target="_blank" rel="noopener noreferrer">Solscan ↗</a></p>
-  <p class="da-sub">Last checked: <span data-lt-updated>—</span> · Refreshes every 20 seconds while open.</p>
+  <p class="da-sub">Last checked: <span data-lt-updated>—</span> · Source: <span data-lt-source>—</span> · Refreshes every 20 seconds while open.</p>
   <details data-lt-details hidden><summary>Actual token balances</summary><div data-lt-tokens></div></details>
+  <div class="da-controls"><button type="button" data-lt-quote-run>Test Jupiter routes</button></div><p data-lt-quote-status class="da-sub" role="status" aria-live="polite">SOL ↔ USDC quote test · no funds used.</p>
   <p class="da-sub">The wallet key remains in Cloudflare. The paper engine is independent and can continue learning. Real signing and order execution are not enabled.</p>
 </article>
 <article class="da-card"><h3>Paper reference wallet (optional)</h3><div class="da-controls"><label>Public Solana address<input type="text" maxlength="44" minlength="32" autocomplete="off" spellcheck="false" data-da-wallet placeholder="Public address only"></label><button type="button" data-da-save-wallet disabled>Save address</button><a data-da-wallet-link hidden target="_blank" rel="noopener noreferrer">Open Solscan ↗</a></div><p class="da-sub">No real orders. Never enter a seed phrase or private key.</p></article>
@@ -8054,7 +8055,7 @@ const fields = {
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
 <script src="kol-intelligence.js?v=2"></script>
 <script src="admin-discovery-agent.js?v=7"></script>
-<script src="admin-live-wallet.js?v=1"></script>
+<script src="admin-live-wallet.js?v=2"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
