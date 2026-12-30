@@ -707,7 +707,7 @@
             "Tested: " + (claim?.action || "Public feature"),
             "Observed: " + (claim?.evidence || "Visible result")
           ].filter(Boolean).join(" · "),
-          typeof claim?.evidence === "string" && claim.evidence.trim() ? "Verified" : "Observed"
+          "Interaction observed"
         ],
         access_required: [
           "Test requires sign-in or a wallet connection",
@@ -730,7 +730,33 @@
         no_site: ["No public project website was found", "No website"]
       }[claim?.kind] || ["Waiting for project verification", "Not checked"];
 
-      const claimBadge = claimStatus[1] === "Verified" ? document.createElement("span") : claimStatus[1];
+      const review = claim?.review?.version === 1 ? claim.review : null;
+      const reviewLabel = review?.status === "security_warning" ? "Phishing risk"
+        : claim?.kind === "report" && claim?.scannerResult === true ? "Verified"
+        : review?.status === "interaction_observed" ? "Interaction observed"
+        : review?.status === "endpoint_responded" ? "Public API responded"
+        : review?.status === "repository_found" ? "Repository found"
+        : review?.category === "Meme / Community" && review?.status === "unconfirmed" ? "Meme / Community"
+        : claimStatus[1];
+      const resultDetails = document.createElement("div");
+      const addLine = (label, value) => {
+        if (typeof value !== "string" || !value.trim()) return;
+        const p = document.createElement("div"); p.style.cssText="margin:3px 0;overflow-wrap:anywhere;line-height:1.45;";
+        const b = document.createElement("strong"); b.textContent=label+": "; p.append(b,document.createTextNode(value)); resultDetails.append(p);
+      };
+      if (review?.category && review.category !== "Unclear") addLine("AI project type",review.category);
+      addLine("Declared purpose",review?.claimed);
+      if (websiteFeatures.length) addLine("On the site",websiteFeatures.join(" · "));
+      addLine("Browser test",claimStatus[0]);
+      addLine("Evidence from source",review?.evidence_quote);
+      for (const test of (Array.isArray(review?.tests)?review.tests:[]).slice(0,2)) {
+        addLine(test.type==="repository"?"Repository check":"Public API check",test.evidence);
+        const a=link(test.url,test.type==="repository"?"View repository ↗":"View public endpoint ↗");
+        if(typeof a!=="string")resultDetails.append(a);
+      }
+      addLine("Not yet confirmed",review?.unconfirmed);
+      if (review?.category==="Meme / Community") addLine("Scope","A meme is not penalized merely for lacking a tool. This is not a token safety verdict.");
+      const claimBadge = reviewLabel === "Verified" ? document.createElement("span") : reviewLabel;
       if (typeof claimBadge !== "string") {
         claimBadge.textContent = "✓ Verified";
         claimBadge.style.cssText = "color:#91e9ba;font-weight:650;white-space:nowrap;";
@@ -787,12 +813,7 @@
         ],
         premium ? [
           "Website functions",
-          websiteFeatures.length
-            ? [
-                "On the site: " + websiteFeatures.join(" · "),
-                "Browser check: " + claimStatus[0]
-              ].join(" | ")
-            : claimStatus[0],
+          resultDetails,
           claimBadge,
           link(
             claim?.url || full?.website,
