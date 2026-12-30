@@ -4030,8 +4030,8 @@ aria-controls="premiumSection"
       <button type="button" data-da-toggle disabled>Start paper trading</button>
     </div>
     <div class="da-grid" data-da-portfolio></div>
-    <p class="da-sub">Simulation only: max 4 positions, variable sizing, assumed 1% cost each side, 24h horizon or observed loss over 50%. Stale marks are excluded from the equity estimate.</p>
-    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Status</th><th>Cost</th><th>Value / proceeds</th><th>P&amp;L</th><th>Time</th></tr></thead><tbody data-da-positions></tbody></table></div>
+    <p class="da-sub">Paper experiment: max 4 positions; 1% assumed cost per side. Exit on −25% estimated P&amp;L, +60% target, a 20% pullback after a +25% gain, liquidity down &gt;50%, or 24h. These are test rules, not guaranteed fills. Stale or zero-liquidity marks are excluded.</p>
+    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Status</th><th>Cost</th><th>Value / proceeds</th><th>P&amp;L</th><th>Buy / sell time</th><th>Entry / exit decision</th></tr></thead><tbody data-da-positions></tbody></table></div>
   </article>
   <article class="da-card">
     <h3>Wallet (read-only)</h3>
@@ -4039,7 +4039,7 @@ aria-controls="premiumSection"
     <p class="da-sub">Live execution is not enabled. Never enter a seed phrase or private key here.</p>
   </article>
   <article class="da-card">
-    <div class="da-toolbar"><h3>First announced tokens · 24h results</h3><span class="da-sub">MC $10K–$500K · Bundle ≤ 6% · ATH drop ≤ 60%</span></div>
+    <div class="da-toolbar"><h3>First announced tokens · 24h results</h3><span class="da-sub">MC $10K–$500K · Bundle / insider / linked ≤ 6% each · ATH drop ≤ 60%</span></div>
     <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Announced</th><th>Entry MC</th><th>24h MC</th><th>24h price Δ</th><th>Observed risk signals</th></tr></thead><tbody data-da-signals></tbody></table></div>
     <div class="da-pagination"><button data-da-prev type="button" disabled>Previous</button><span data-da-page>1</span><button data-da-next type="button" disabled>Next</button></div>
   </article>
@@ -7969,7 +7969,7 @@ const fields = {
 
 <script src="admin-rugmemory.js?v=7" defer></script>
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
-<script src="admin-discovery-agent.js?v=1"></script>
+<script src="admin-discovery-agent.js?v=2"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
