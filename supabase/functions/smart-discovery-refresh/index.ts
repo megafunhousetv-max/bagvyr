@@ -63,6 +63,10 @@ async function run(previous:any){
    if(launch&&(!existing.launch||existing.launch.status!=="migrated"))existing.launch=launch;
    const checked=date(x.score_measured_at??x.inspected_at);
    if(pct(x.score)!==null&&checked!==null&&(!existing.score_at||checked>Date.parse(existing.score_at))){existing.hint_score=pct(x.score);existing.score_at=iso(checked);}
+   if(source.includes("GeckoTerminal")&&x.pool_stats){
+     const old=existing.pool_stats;
+     if(!old||(num(x.pool_stats.liquidity)??-1)>(num(old.liquidity)??-1))existing.pool_stats=x.pool_stats;
+   }
    if(x.market_checked_at||x.measured_at||x.last_checked_at){
      const time=date(x.market_checked_at??x.measured_at??x.last_checked_at);
      if(time!==null&&now-time<=150000&&(!existing.market||time>Date.parse(existing.market.at))){
@@ -75,6 +79,11 @@ async function run(previous:any){
    try {const rows=await fn();if(!Array.isArray(rows))throw Error("invalid response");for(const a of rows)add(a,name,priority);sources.push({name,count:rows.length,ok:true});}
    catch(e){sources.push({name,count:0,ok:false,error:str((e as Error).message,100)});}
  }
+ function geckoRows(data:any){
+   const at=new Date().toISOString();
+   return (data?.data??[]).map((x:any)=>{const a=x.attributes??{};const mc=num(a.market_cap_usd), liq=num(a.reserve_in_usd), vol=num(a.volume_usd?.h24);
+    return {contract:x.relationships?.base_token?.data?.id?.replace(/^solana_/,""),name:a.name?.split(" / ")[0],pool_stats:{liquidity:liq,volume:vol,at},...(mc!==null&&liq!==null&&vol!==null?{market_cap_usd:mc,liquidity_usd:liq,volume_24h_usd:vol,measured_at:at}:{})};});
+ }
  async function query(table:string,build:(q:any)=>any){const {data,error}=await build(db.from(table));if(error)throw Error(error.message);return data||[]}
  await Promise.all([
  collect("RugInspect Trending",async()=>{const rows=await query("ruginspect_main_trending",q=>q.select("board,items,updated_at"));return rows.flatMap(x=>Array.isArray(x.items)?x.items.map((i:any)=>({...i,measured_at:i.measured_at??x.updated_at})):[]);},100),
@@ -83,8 +92,10 @@ async function run(previous:any){
  collect("RugInspect discovery archive",()=>query("ruginspect_trending_candidates",q=>q.select("contract,name,symbol,image_url,market_cap_usd,liquidity_usd,volume_24h_usd,token_created_at,last_checked_at,discovery_source").gte("market_cap_usd",MIN_MC).order("last_seen_at",{ascending:false,nullsFirst:false}).limit(100)),30),
  collect("DEX Screener profiles",async()=> (await fetchJSON(DEX+"/token-profiles/latest/v1")).filter((x:any)=>x.chainId==="solana"),82),
  collect("DEX Screener boosts",async()=> (await fetchJSON(DEX+"/token-boosts/latest/v1")).filter((x:any)=>x.chainId==="solana"),78),
- collect("GeckoTerminal trending",async()=> (await fetchJSON(GECKO+"/trending_pools?page=1")).data.map((x:any)=>({contract:x.relationships?.base_token?.data?.id?.replace(/^solana_/,""),name:x.attributes?.name?.split(" / ")[0]})),85),
- collect("GeckoTerminal new pools",async()=> (await fetchJSON(GECKO+"/new_pools?page=1")).data.map((x:any)=>({contract:x.relationships?.base_token?.data?.id?.replace(/^solana_/,""),name:x.attributes?.name?.split(" / ")[0]})),83)
+ collect("GeckoTerminal trending",async()=>geckoRows(await fetchJSON(GECKO+"/trending_pools?page=1")),85),
+ collect("GeckoTerminal new pools",async()=>geckoRows(await fetchJSON(GECKO+"/new_pools?page=1")),83),
+ collect("Pump.fun pools via GeckoTerminal",async()=>geckoRows(await fetchJSON(GECKO+"/dexes/pump-fun/pools?page=1")),86),
+ collect("PumpSwap pools via GeckoTerminal",async()=>geckoRows(await fetchJSON(GECKO+"/dexes/pumpswap/pools?page=1")),84)
  ]);
  const riskRows=await query("ri_smart_discovery_risk",q=>q.select("contract,checked_at,data").gte("checked_at",new Date(now-24*3600e3).toISOString()).order("checked_at",{ascending:false}).limit(550));
  const riskMap=new Map(riskRows.map(x=>[x.contract,x]));
@@ -117,9 +128,13 @@ async function run(previous:any){
  }
  sources.push({name:"DEX Screener market",count:marketOk,ok:marketBatches>0});
  // Limited fallback for unlisted/bonding tokens; never present SOL reserves as USD liquidity.
- const fallback=candidates.filter(x=>!x.market&&x.priority>=65).sort((a,b)=>Number(b.launch?.status==="bonding")-Number(a.launch?.status==="bonding")).slice(0,3);
+ const missingMarket=candidates.filter(x=>(!x.market||num(x.market.mc)===null||num(x.market.liquidity)===null||num(x.market.volume)===null)&&x.priority>=65).sort((a,b)=>Number(b.sources.some((s:string)=>s.startsWith("Pump.fun")))-Number(a.sources.some((s:string)=>s.startsWith("Pump.fun")))||Number(b.launch?.status==="bonding")-Number(a.launch?.status==="bonding")||b.priority-a.priority);
+ const pumps=missingMarket.filter(x=>x.sources.some((s:string)=>s.startsWith("Pump.fun")));
+ const rest=missingMarket.filter(x=>!pumps.includes(x));
+ function rotating(list:any[],limit:number){if(!list.length)return [];const offset=Math.floor(now/120000)*limit%list.length;return [...list.slice(offset),...list.slice(0,offset)].slice(0,limit);}
+ const fallback=[...rotating(pumps,2),...rotating(rest,Math.max(1,3-Math.min(2,pumps.length)))].slice(0,3);
  let fallbackOk=0;
- await Promise.all(fallback.map(async c=>{try{const m=await fetchJSON(API+"/api/board-market?ca="+c.contract,12000);const t=date(m.timestamp);if(m.success===true&&m.contractAddress===c.contract&&t!==null&&Date.now()-t<150000){c.market={mc:num(m.marketCapUsd),liquidity:m.liquidityScope==="launchlab_curve"?null:num(m.liquidityUsd),volume:num(m.volume24hUsd),at:iso(t),source:"RugInspect market"};fallbackOk++;}}catch{}}));
+ await Promise.all(fallback.map(async c=>{try{const m=await fetchJSON(API+"/api/board-market?ca="+c.contract,12000);const t=date(m.timestamp);if(m.success===true&&m.contractAddress===c.contract&&t!==null&&Date.now()-t<150000){const pool=c.pool_stats;const poolFresh=pool&&date(pool.at)!==null&&Date.now()-date(pool.at)!<180000;const liquidity=m.liquidityScope==="launchlab_curve"?null:num(m.liquidityUsd);const volume=num(m.volume24hUsd);c.market={mc:num(m.marketCapUsd),liquidity:liquidity??(poolFresh?num(pool.liquidity):null),volume:volume??(poolFresh?num(pool.volume):null),at:iso(t),source:poolFresh&&(liquidity===null||volume===null)?"RugInspect + GeckoTerminal pool":"RugInspect market"};fallbackOk++;}}catch{}}));
  sources.push({name:"RugInspect market fallback",count:fallbackOk,ok:fallback.length===0||fallbackOk>0});
  const scoreHints=await query("ri_trending_scores",q=>q.select("contract,score,measured_at,ath_drop_percent,ath_measured_at").in("contract",candidates.map(x=>x.contract)).limit(MAX_POOL)).catch(()=>[]);
  for(const x of scoreHints){const c=cMap.get(x.contract);if(!c)continue;const t=date(x.measured_at);if(t!==null&&now-t<7200e3&&pct(x.score)!==null&&(!c.score_at||t>Date.parse(c.score_at))){c.hint_score=pct(x.score);c.score_at=iso(t);}const at=date(x.ath_measured_at);if(at!==null&&now-at<7200e3&&pct(x.ath_drop_percent)!==null)c.hint_drop=pct(x.ath_drop_percent);}
