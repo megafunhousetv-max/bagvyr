@@ -28,14 +28,15 @@ async function refresh(){
  if(busy||panel.hidden||document.hidden)return;const client=window.BAGVYR_ADMIN_CLIENT;if(!client)return;
  busy=true;renderControls();
  try{
-  const [config,st,summary,paper,positions,signals]=await Promise.all([
+  const [config,st,summary,paper,positions,signals,strategies]=await Promise.all([
    client.from("ri_sd_agent_settings").select("paper_enabled,paper_budget,public_wallet").eq("id",true).single(),
    client.from("ri_sd_agent_state").select("model,report,updated_at,last_review_day,last_tick_at").eq("id",true).single(),
    client.rpc("ri_sd_agent_summary"),client.rpc("ri_sd_agent_paper_summary"),
    client.from("ri_sd_paper_positions").select("*,ri_sd_signals(entry_snapshot)").order("opened_at",{ascending:false}).limit(80),
-   client.from("ri_sd_signals").select("contract,announced_at,entry_mc,outcome_mc,price_change_pct,mc_change_pct,outcome_status,outcome_at,risk_notes,entry_snapshot",{count:"exact"}).order("announced_at",{ascending:false}).range(page*BATCH,(page+1)*BATCH-1)
+   client.from("ri_sd_signals").select("contract,announced_at,entry_mc,outcome_mc,price_change_pct,mc_change_pct,outcome_status,outcome_at,risk_notes,entry_snapshot",{count:"exact"}).order("announced_at",{ascending:false}).range(page*BATCH,(page+1)*BATCH-1),
+   client.rpc("ri_sd_strategy_summary")
   ]);
-  if([config,st,summary,paper,positions,signals].some(r=>r.error)||!config.data||!st.data||!paper.data||!summary.data)throw Error("Admin data unavailable");
+  if([config,st,summary,paper,positions,signals,strategies].some(r=>r.error)||!config.data||!st.data||!paper.data||!summary.data)throw Error("Admin data unavailable");
   current={config:config.data,state:st.data,summary:summary.data,paper:paper.data};total=signals.count??0;
   if(!editBudget&&document.activeElement!==get("budget"))get("budget").value=config.data.paper_budget??"";
   if(!editWallet&&document.activeElement!==get("wallet"))get("wallet").value=config.data.public_wallet??"";
@@ -53,6 +54,15 @@ async function refresh(){
   const ps=get("positions");ps.replaceChildren();
   if(!positions.data?.length)empty(ps,"No paper positions yet. Waiting for a token that meets the paper risk gates.",7);
   for(const row of positions.data||[]){const tr=node("tr");token(tr,{...row,entry_snapshot:row.ri_sd_signals?.entry_snapshot});const stale=!row.closed_at&&(Date.now()-Date.parse(row.last_at)>600000||num(row.last_liquidity)===null||Number(row.last_liquidity)<=0),val=row.closed_at?num(row.proceeds_usd):stale?null:num(row.units)*num(row.last_price)*.99,pl=val===null?null:val-Number(row.cost_usd);cell(tr,row.closed_at?row.exit_reason||"Closed":stale?"Open · stale":"Open");cell(tr,usd(row.cost_usd));cell(tr,usd(val));cell(tr,usd(pl),cls(pl));const when=cell(tr,"Buy: "+tm(row.opened_at));if(row.closed_at)when.append(node("small","Sell: "+tm(row.closed_at)));const d=row.entry_decision||{},reason=cell(tr,row.rationale||"Paper entry");if(num(d.score)!==null)reason.append(node("small","Score "+d.score+" · Bundle "+d.bundlers+"% · Insider "+d.insiders+"% · Linked "+d.linked+"%"));if(num(d.model_rank)!==null)reason.append(node("small","Model rank "+Number(d.model_rank).toFixed(3)));if(row.closed_at)reason.append(node("small","Exit: "+row.exit_reason));else if(!stale)reason.append(node("small","Monitoring paper exit rules"));ps.append(tr);}
+  const ex=get("strategies");ex.replaceChildren();
+  const variants=Array.isArray(strategies.data)?strategies.data:[];
+  for(const item of variants){const tr=node("tr");cell(tr,item.label||item.id);cell(tr,item.size_pct+"%");cell(tr,"−"+item.stop_pct+"% / +"+item.target_pct+"%");cell(tr,item.insider_exit_pct+"%");cell(tr,(item.open??0)+" / "+(item.closed??0));cell(tr,usd(item.equity));cell(tr,usd(item.realized_pnl),cls(item.realized_pnl));ex.append(tr);}
+  if(!variants.length)empty(ex,"No strategies yet.",7);
+  const review=st.data.report?.strategy_review;
+  get("strategy-state").textContent=review?.selected_strategy?"Validated paper candidate: "+review.selected_strategy:"Collecting comparable outcomes · no validated winner yet";
+  const aspects=get("aspects");aspects.replaceChildren();const groups=st.data.report?.aspect_review||[];
+  if(!groups.length)empty(aspects,"Waiting for at least 5 measured 24h outcomes per group.",5);
+  for(const a of groups){const tr=node("tr");cell(tr,a.aspect+" · "+a.group);cell(tr,a.n);cell(tr,a.up_pct+"%");cell(tr,a.severe_pct+"%");cell(tr,pct(a.median_pct),cls(a.median_pct));aspects.append(tr);}
   const rows=get("signals");rows.replaceChildren();if(!signals.data?.length)empty(rows,"Waiting for eligible tokens in the next Smart Discovery refresh.",6);
   for(const r of signals.data||[]){const tr=node("tr");token(tr,r);cell(tr,tm(r.announced_at));cell(tr,usd(r.entry_mc));cell(tr,usd(r.outcome_mc));const c=cell(tr,r.outcome_status==="measured"?pct(r.price_change_pct):r.outcome_status==="mc_only"?"Price unavailable":r.outcome_status==="pending"?"Awaiting 24h":"Unavailable",cls(r.price_change_pct));if(r.outcome_status==="mc_only")c.append(node("small","MC Δ "+pct(r.mc_change_pct)));if(r.outcome_at)c.append(node("small",tm(r.outcome_at)));const notes=Array.isArray(r.risk_notes)?r.risk_notes:[];cell(tr,notes.length?notes.join(" · "):r.outcome_status==="measured"&&Number(r.price_change_pct)<-50?"No explanatory signal confirmed":"—");rows.append(tr);}
   get("page").textContent=(page+1)+" / "+Math.max(1,Math.ceil(total/BATCH));
