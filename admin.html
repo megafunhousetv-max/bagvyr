@@ -4108,7 +4108,21 @@ aria-controls="premiumSection"
     <p class="da-sub">Set the budget before starting your first test. Start or pause the simulation using the button above.</p>
     <details><summary>Paper trading rules</summary><p>Maximum four positions; assumed 1% cost per side. Default exits: −25% estimated P&amp;L, +60% target, trailing stop, rising insider/linked signal, liquidity down &gt;50%, or 24h. A validated strategy can change future paper entries. Paper-only top 10 limit is 30%; public discovery gates are unchanged. Stale or zero-liquidity marks are not treated as fresh fills.</p></details>
   </article>
-  <article class="da-card"><h3>Wallet (read-only)</h3><div class="da-controls"><label>Public Solana address<input type="text" maxlength="44" minlength="32" autocomplete="off" spellcheck="false" data-da-wallet placeholder="Public address only"></label><button type="button" data-da-save-wallet disabled>Save address</button><a data-da-wallet-link hidden target="_blank" rel="noopener noreferrer">Open Solscan ↗</a></div><p class="da-sub">No real orders. Never enter a seed phrase or private key.</p></article>
+  <article class="da-card" data-lt-card>
+  <div class="da-toolbar"><div><h3>Live wallet</h3><p class="da-sub">Admin only · Read-only integration</p></div><button type="button" data-lt-refresh>Refresh wallet</button></div>
+  <p data-lt-status role="status" aria-live="polite">Checking connection when Settings opens…</p>
+  <div class="da-metrics">
+    <div class="da-metric"><span>Actual SOL balance</span><strong data-lt-sol>—</strong></div>
+    <div class="da-metric"><span>Token holdings</span><strong data-lt-count>—</strong></div>
+    <div class="da-metric"><span>Execution</span><strong>Locked · no live orders</strong></div>
+    <div class="da-metric"><span>Jupiter route key</span><strong data-lt-route>—</strong></div>
+  </div>
+  <p class="da-sub" style="overflow-wrap:anywhere">Wallet: <span data-lt-address>—</span> <a data-lt-explorer hidden target="_blank" rel="noopener noreferrer">Solscan ↗</a></p>
+  <p class="da-sub">Last checked: <span data-lt-updated>—</span> · Refreshes every 20 seconds while open.</p>
+  <details data-lt-details hidden><summary>Actual token balances</summary><div data-lt-tokens></div></details>
+  <p class="da-sub">The wallet key remains in Cloudflare. The paper engine is independent and can continue learning. Real signing and order execution are not enabled.</p>
+</article>
+<article class="da-card"><h3>Paper reference wallet (optional)</h3><div class="da-controls"><label>Public Solana address<input type="text" maxlength="44" minlength="32" autocomplete="off" spellcheck="false" data-da-wallet placeholder="Public address only"></label><button type="button" data-da-save-wallet disabled>Save address</button><a data-da-wallet-link hidden target="_blank" rel="noopener noreferrer">Open Solscan ↗</a></div><p class="da-sub">No real orders. Never enter a seed phrase or private key.</p></article>
 </div>
 </section>
 
@@ -8040,6 +8054,7 @@ const fields = {
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
 <script src="kol-intelligence.js?v=2"></script>
 <script src="admin-discovery-agent.js?v=7"></script>
+<script src="admin-live-wallet.js?v=1"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
