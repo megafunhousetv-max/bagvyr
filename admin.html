@@ -4013,6 +4013,7 @@ aria-controls="premiumSection"
     <p>Smart Discovery learning · 24h outcomes · Paper portfolio</p>
     <div class="da-toolbar"><span data-da-model class="da-status">Loading model…</span><button type="button" data-da-reload>↻ Refresh</button></div>
     <p data-da-sync class="da-sub" role="status" aria-live="polite"></p>
+    <p class="da-sub"><span data-da-live-status class="da-status">Waiting for quotes…</span> · Refresh every second while visible; provider data may be cached. Live estimates do not change saved trades or 24h outcomes.</p>
   </div>
   <div class="da-grid" data-da-overview></div>
   <article class="da-card">
@@ -4031,7 +4032,7 @@ aria-controls="premiumSection"
     </div>
     <div class="da-grid" data-da-portfolio></div>
     <p class="da-sub">Paper experiment: max 4 positions; 1% assumed cost per side. Default exits: −25% estimated P&amp;L, +60% target, trailing stop, rising insider/linked signal, liquidity down &gt;50%, or 24h. A validated variant can adjust future paper entries. Paper-only top 10 limit is 30%; public discovery gates are unchanged. Stale or zero-liquidity marks are excluded.</p>
-    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Status</th><th>Cost</th><th>Value / proceeds</th><th>P&amp;L</th><th>Buy / sell time</th><th>Entry / exit decision</th></tr></thead><tbody data-da-positions></tbody></table></div>
+    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Status</th><th>Cost</th><th>Entry price</th><th>Current price</th><th>Current MC</th><th>Live value / proceeds</th><th>P&amp;L</th><th>Buy / sell time</th><th>Entry / exit decision</th></tr></thead><tbody data-da-positions></tbody></table></div>
   </article>
   <article class="da-card">
     <h3>Strategy experiments</h3>
@@ -4051,7 +4052,7 @@ aria-controls="premiumSection"
   </article>
   <article class="da-card">
     <div class="da-toolbar"><h3>First announced tokens · 24h results</h3><span class="da-sub">MC $10K–$500K · Bundle / insider / linked ≤ 6% each · ATH drop ≤ 60%</span></div>
-    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Announced</th><th>Entry MC</th><th>24h MC</th><th>24h price Δ</th><th>Observed risk signals</th></tr></thead><tbody data-da-signals></tbody></table></div>
+    <div class="da-table-wrap"><table><thead><tr><th>Token</th><th>Announced</th><th>Entry MC</th><th>Entry price</th><th>Current MC</th><th>Current price</th><th>24h MC</th><th>24h price Δ</th><th>Observed risk signals</th></tr></thead><tbody data-da-signals></tbody></table></div>
     <div class="da-pagination"><button data-da-prev type="button" disabled>Previous</button><span data-da-page>1</span><button data-da-next type="button" disabled>Next</button></div>
   </article>
 </section>
@@ -7980,7 +7981,7 @@ const fields = {
 
 <script src="admin-rugmemory.js?v=7" defer></script>
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
-<script src="admin-discovery-agent.js?v=4"></script>
+<script src="admin-discovery-agent.js?v=5"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
