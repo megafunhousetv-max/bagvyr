@@ -2236,10 +2236,40 @@ layout.append(
   detailStack
 );
 
+const mapHost = el("div", "rm-map-host");
+try {
+  if (allowed()) {
+    window.RI_WALLET_MAP?.mount(mapHost, {
+      mode: "memory",
+      focus,
+      nodes: w.map(wallet => {
+        const h = holdingInfo(wallet);
+        return {
+          address: wallet.address,
+          role: role(wallet.address),
+          percentage: h ? Number(h.raw * 10000000000n / h.supply) / 100000000 : null,
+          holding: h ? h.label : "Holding unavailable",
+          checkedAt: h?.checkedAt || ""
+        };
+      }),
+      edges: edges.map(l => ({a: l.wallet_a, b: l.wallet_b, type: l.link_type})),
+      groups: report.group_report?.success === true ? list(report.group_report.groups) : [],
+      onInspect: address => {
+        choose(address);
+        root?.querySelector(".rm-layout")?.scrollIntoView({block: "start"});
+      }
+    });
+  }
+} catch (error) {
+  console.warn("Wallet map unavailable", error);
+  mapHost.replaceChildren();
+}
+
 root.replaceChildren(
   header(),
   metrics,
   coverage,
+  mapHost,
   layout,
   groupPanel(),
   walletTable(),

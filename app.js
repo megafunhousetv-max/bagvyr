@@ -10192,6 +10192,8 @@ function riPrepareBundlerSection() {
 
   document.getElementById("riBundlerRows")
     ?.replaceChildren();
+  document.getElementById("riBundlerMap")
+    ?.replaceChildren();
 
   document.getElementById("riBundlerCount")
     .textContent = "—";
@@ -10398,6 +10400,25 @@ async function riLoadBundlerHolders(force = false) {
     );
 
     riBundlerRenderRows(holders);
+
+    // Reuse the validated premium response; no additional provider calls.
+    try {
+      const currentAccess = window.RI_PREMIUM?.getAccessState?.();
+      if (currentAccess?.admin === true || currentAccess?.premium === true) {
+        const measuredAt = Date.parse(result.measured_at);
+        window.RI_WALLET_MAP?.mount(document.getElementById("riBundlerMap"), {
+          mode: "bundler",
+          nodes: holders.map(holder => ({
+            address: holder.address,
+            percentage: holder.supplyPercentage,
+            checkedAt: Number.isFinite(measuredAt) ? new Date(measuredAt).toLocaleString("en-GB") : ""
+          }))
+        });
+      }
+    } catch (error) {
+      console.warn("Bundler map unavailable", error);
+      document.getElementById("riBundlerMap")?.replaceChildren();
+    }
 
     document.getElementById("riBundlerCount")
       .textContent = String(holders.length);
