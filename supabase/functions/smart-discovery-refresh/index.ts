@@ -121,6 +121,8 @@ async function run(previous:any){
  let fallbackOk=0;
  await Promise.all(fallback.map(async c=>{try{const m=await fetchJSON(API+"/api/board-market?ca="+c.contract,12000);const t=date(m.timestamp);if(m.success===true&&m.contractAddress===c.contract&&t!==null&&Date.now()-t<150000){c.market={mc:num(m.marketCapUsd),liquidity:m.liquidityScope==="launchlab_curve"?null:num(m.liquidityUsd),volume:num(m.volume24hUsd),at:iso(t),source:"RugInspect market"};fallbackOk++;}}catch{}}));
  sources.push({name:"RugInspect market fallback",count:fallbackOk,ok:fallback.length===0||fallbackOk>0});
+ const scoreHints=await query("ri_trending_scores",q=>q.select("contract,score,measured_at,ath_drop_percent,ath_measured_at").in("contract",candidates.map(x=>x.contract)).limit(MAX_POOL)).catch(()=>[]);
+ for(const x of scoreHints){const c=cMap.get(x.contract);if(!c)continue;const t=date(x.measured_at);if(t!==null&&now-t<7200e3&&pct(x.score)!==null&&(!c.score_at||t>Date.parse(c.score_at))){c.hint_score=pct(x.score);c.score_at=iso(t);}const at=date(x.ath_measured_at);if(at!==null&&now-at<7200e3&&pct(x.ath_drop_percent)!==null)c.hint_drop=pct(x.ath_drop_percent);}
  const eligible=candidates.filter(c=>c.market?.mc>=MIN_MC&&c.market.liquidity!==null&&c.market.volume!==null&&c.market.liquidity>=1000&&c.market.volume>=1000&&date(c.market.at)!==null&&Date.now()-date(c.market.at)!<180000);
  // At most two scans per cycle and sixteen in any rolling hour. Existing scanner snapshots are reused.
  const startedHour=riskRows.filter(x=>now-Date.parse(x.checked_at)<3600e3).length;
@@ -128,11 +130,27 @@ async function run(previous:any){
  const queue=eligible.filter(c=>{
    const old=riskMap.get(c.contract);
    const time=old?Date.parse(old.checked_at):0;
-   const delay=old?.data?.score>=83?45*60e3:3*3600e3;
+   const r=old?.data||{};
+   const near=[r.score,r.top10,r.bundlers,r.insiders,r.linked,r.peak].every(v=>num(v)!==null)&&r.score>=83&&r.top10<=23&&r.bundlers<=2&&r.insiders<=3&&r.linked<=3&&r.peak>0&&c.market.mc>=r.peak*.5;
+   const delay=near?45*60e3:r.error?90*60e3:4*3600e3;
    return now-time>delay && !(c.hint_score!==undefined&&c.hint_score<83&&now-Date.parse(c.score_at)<30*60e3);
  });
  // Prioritize recently high-scoring and already viable candidates; rotate unscanned contracts by age of attempt.
- queue.sort((a,b)=>Number(b.hint_score>=83)-Number(a.hint_score>=83)||((riskMap.get(a.contract)?.checked_at||"").localeCompare(riskMap.get(b.contract)?.checked_at||""))||b.priority-a.priority||b.market.volume-a.market.volume);
+ function ranking(c:any){
+   const rec=riskMap.get(c.contract)?.data;
+   const ct=date(c.created_at??rec?.created_at), days=ct===null?null:(now-ct)/864e5;
+   const score=c.score_at&&now-Date.parse(c.score_at)<7200e3?c.hint_score:null;
+   const drop=c.hint_drop;
+   // Prefer recent high-score, modest-drawdown coins with enough activity; retain some broad exploration.
+   let p=(score!==null&&score!==undefined?score>=83?40+(score-83)*2:0:12);
+   p+=drop===null||drop===undefined?8:drop<=40?45:drop<=50?25:drop>80?-25:-10;
+   p+=days===null?3:days<=7?22:days<=30?8:0;
+   p+=c.market.liquidity>=5000&&c.market.volume>=5000?12:0;
+   p+=c.priority/10;
+   if([rec?.score,rec?.top10,rec?.bundlers,rec?.insiders,rec?.linked,rec?.peak].every(v=>num(v)!==null)&&rec.score>=83&&rec.top10<=23&&rec.bundlers<=2&&rec.insiders<=3&&rec.linked<=3)p+=50;
+   return p;
+ }
+ queue.sort((a,b)=>ranking(b)-ranking(a)||((riskMap.get(a.contract)?.checked_at||"").localeCompare(riskMap.get(b.contract)?.checked_at||""))||b.market.volume-a.market.volume);
  let scanned=0;
  await Promise.all(queue.slice(0,allowance).map(async c=>{
    const checked_at=new Date().toISOString();let data:any={error:"Scan unavailable"};

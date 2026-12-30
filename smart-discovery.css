@@ -1,6 +1,6 @@
 /* Smart Discovery — isolated graphite and warm-metal palette */
 #trendingRoot .ri-trend-tab[data-ri-board="discovery"]{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
-#trendingRoot .ri-trend-tab[data-ri-board="discovery"]::before{content:"✧";font-size:17px;color:#edc58b}
+#trendingRoot .ri-trend-tab[data-ri-board="discovery"]::before{content:"✧";font-size:17px;color:#edc58b;background:none!important;mask:none!important;-webkit-mask:none!important;width:auto!important;height:auto!important;line-height:1}
 .sd-panel{--sd-gold:#e9ba7c;--sd-text:#f6efe5;--sd-muted:#b8aca0;--sd-border:#584a37;position:relative;max-width:1450px;margin:22px auto 42px;color:var(--sd-text);min-width:0;font:inherit}
 .sd-panel *{box-sizing:border-box}
 .sd-hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #6b5236;border-radius:20px;min-height:180px;padding:28px 30px;background:radial-gradient(ellipse at 86% 45%,#63472356 0%,transparent 42%),linear-gradient(125deg,#2c251d,#17181b 55%,#19191a);display:flex;align-items:center;gap:16px;justify-content:space-between}
@@ -25,3 +25,5 @@
 @media(max-width:850px){.sd-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sd-hero{min-height:154px;padding:20px}.sd-radar{right:-24px;opacity:.42}.sd-hero-copy{max-width:80%}.sd-live{position:absolute;right:12px;top:12px;font-size:10px;padding:7px}.sd-description{font-size:13px}}
 @media(max-width:500px){.sd-panel{margin-top:12px}.sd-hero{padding:16px;min-height:155px;border-radius:13px}.sd-hero-copy{max-width:100%}.sd-panel h2.sd-title{margin-top:13px;font-size:29px}.sd-description{max-width:90%;font-size:12px}.sd-stats{gap:6px;margin:9px 0}.sd-stat{padding:10px 8px;border-radius:9px}.sd-stat span{font-size:10px;min-height:25px}.sd-stat strong{font-size:23px;margin-top:2px}.sd-filters{padding:12px}.sd-filter-grid{gap:10px}.sd-rule{font-size:10px;padding:5px 7px}.sd-toolbar{justify-content:flex-start}.sd-status{width:100%;margin-bottom:4px}.sd-source-list{grid-template-columns:1fr}.sd-table th,.sd-table td{padding:10px 8px}}
 @media(prefers-reduced-motion:reduce){.sd-panel *, .sd-panel *::before,.sd-panel *::after{animation:none!important;transition:none!important}}
+
+@media(max-width:850px){.sd-table th:first-child,.sd-table td:first-child{position:sticky;left:0;z-index:1;background:#1b1b1d;box-shadow:4px 0 8px #0005}.sd-table th:first-child{background:#2c261f;z-index:2}}
