@@ -6,6 +6,13 @@ const CA = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const MIN_MC = 10000, MAX_POOL = 240, RISK_FRESH = 60 * 60e3, MIN_SCORE=80, HOURLY_SCAN_LIMIT=48, CYCLE_SCAN_LIMIT=3;
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {auth:{persistSession:false,autoRefreshToken:false}});
 const num = (x:any):number|null => (x !== null && x !== undefined && (typeof x==="number" || (typeof x==="string" && x.trim()!=="")) && Number.isFinite(Number(x)) && Number(x)>=0) ? Number(x):null;
+const signed=(x:any):number|null=>x!==null&&x!==undefined&&String(x).trim()!==""&&Number.isFinite(Number(x))?Number(x):null;
+function activity(c:any){
+ const b=num(c.market?.buys_1h),s=num(c.market?.sells_1h),v=num(c.market?.volume_1h),change=signed(c.market?.price_change_1h);
+ if(c.market?.source!=="DEX Screener"||b===null||s===null||v===null||change===null)return null;
+ return {buys_1h:b,sells_1h:s,volume_1h_usd:v,price_change_1h:change,source:"DEX Screener primary liquidity pair"};
+}
+function activityRank(c:any){const a=activity(c);if(!a)return -1;return Math.log1p(a.buys_1h+a.sells_1h)*12+Math.log1p(a.volume_1h_usd)*6+Math.log1p(c.market?.liquidity??0)*2;}
 const pct = (x:any):number|null => {const n=num(x);return n!==null&&n<=100?n:null};
 const str = (v:any, max=120) => typeof v==="string"?v.slice(0,max):"";
 const date = (x:any):number|null => {if(x===null||x===undefined||x==="")return null;const t=typeof x==="number"||/^\d{10,13}$/.test(String(x))?Number(x)*(Number(x)<1e11?1000:1):Date.parse(String(x));return Number.isFinite(t)&&t>0&&t<=Date.now()+60000?t:null};
@@ -76,6 +83,7 @@ async function run(previous:any){
    if(name&&!existing.name)existing.name=name;
    if(symbol&&!existing.symbol)existing.symbol=symbol;
    if(image&&!existing.image_url)existing.image_url=image;
+   if(source==="DEX Screener profiles"&&typeof x.description==="string"&&/\b(?:meme\s*coin|memecoin|meme\s*token)\b/i.test(x.description)&&!/\b(?:not|no)\s+(?:a\s+)?(?:meme\s*coin|memecoin|meme\s*token)\b/i.test(x.description)){existing.category??="Meme / Community";existing.category_evidence??="Project self-description on DEX Screener";existing.category_at??=new Date().toISOString();}
    if(!existing.sources.includes(source))existing.sources.push(source);
    existing.priority=Math.max(existing.priority,priority);
    const ct=date(x.token_created_at??x.created_at);
@@ -143,7 +151,7 @@ async function run(previous:any){
        marketBatches++;
        const best=new Map<string,any>();
        for(const p of pairs){const ca=p.baseToken?.address;if(p.chainId!=="solana"||!cMap.has(ca)||num(p.marketCap)===null||num(p.liquidity?.usd)===null)continue;const old=best.get(ca);if(!old||num(p.liquidity.usd)!>num(old.liquidity.usd)!)best.set(ca,p);}
-       for(const [ca,p] of best){const c=cMap.get(ca);c.name=str(p.baseToken?.name)||c.name;c.symbol=str(p.baseToken?.symbol)||c.symbol;c.image_url=str(p.info?.imageUrl,500)||c.image_url;c.dex=str(p.dexId);c.market={mc:num(p.marketCap),liquidity:num(p.liquidity?.usd),volume:num(p.volume?.h24),at:new Date().toISOString(),source:"DEX Screener"};marketOk++;}
+       for(const [ca,p] of best){const c=cMap.get(ca);c.name=str(p.baseToken?.name)||c.name;c.symbol=str(p.baseToken?.symbol)||c.symbol;c.image_url=str(p.info?.imageUrl,500)||c.image_url;c.dex=str(p.dexId);c.market={mc:num(p.marketCap),liquidity:num(p.liquidity?.usd),volume:num(p.volume?.h24),buys_1h:num(p.txns?.h1?.buys),sells_1h:num(p.txns?.h1?.sells),volume_1h:num(p.volume?.h1),price_change_1h:signed(p.priceChange?.h1),at:new Date().toISOString(),source:"DEX Screener"};marketOk++;}
      }catch{}
    }));
  }
@@ -159,8 +167,11 @@ async function run(previous:any){
  sources.push({name:"RugInspect market fallback",count:fallbackOk,ok:fallback.length===0||fallbackOk>0});
  const scoreHints=await query("ri_trending_scores",q=>q.select("contract,score,measured_at,ath_drop_percent,ath_measured_at").in("contract",candidates.map(x=>x.contract)).limit(MAX_POOL)).catch(()=>[]);
  for(const x of scoreHints){const c=cMap.get(x.contract);if(!c)continue;const t=date(x.measured_at);if(t!==null&&now-t<7200e3&&pct(x.score)!==null&&(!c.score_at||t>Date.parse(c.score_at))){c.hint_score=pct(x.score);c.score_at=iso(t);}const at=date(x.ath_measured_at);if(at!==null&&now-at<7200e3&&pct(x.ath_drop_percent)!==null)c.hint_drop=pct(x.ath_drop_percent);}
+ // Reuse existing Token Context category, not token names or paid boosts, as evidence of a meme.
+ const contexts=await query("ri_context_cache",q=>q.select("ca,payload,updated_at").in("ca",candidates.map(x=>x.contract)).gte("updated_at",new Date(now-7*864e5).toISOString()).limit(MAX_POOL)).catch(()=>[]);
+ for(const x of contexts){const c=cMap.get(x.ca);if(!c||x.payload?.contract!==x.ca)continue;const cat=str(x.payload?.category,80);if(cat&&cat!=="Unclear"){c.category=cat;c.category_at=x.updated_at;c.category_evidence="RugInspect AI Token Context";}}
  const eligible=candidates.filter(c=>c.market?.mc>=MIN_MC&&c.market.liquidity!==null&&c.market.volume!==null&&c.market.liquidity>=1000&&c.market.volume>=1000&&date(c.market.at)!==null&&Date.now()-date(c.market.at)!<180000);
- // At most two scans per cycle and sixteen in any rolling hour. Existing scanner snapshots are reused.
+ // At most three new scans per cycle and 48 per rolling hour. Reuse scanner snapshots.
  const startedHour=riskRows.filter(x=>now-Date.parse(x.checked_at)<3600e3).length;
  const allowance=Math.max(0,Math.min(CYCLE_SCAN_LIMIT,HOURLY_SCAN_LIMIT-startedHour));
  const queue=eligible.filter(c=>{
@@ -168,7 +179,8 @@ async function run(previous:any){
    const time=old?Date.parse(old.checked_at):0;
    const r=old?.data||{};
    const near=[r.score,r.top10,r.bundlers,r.insiders,r.linked,r.peak].every(v=>num(v)!==null)&&r.score>=MIN_SCORE&&r.top10<=23&&r.bundlers<=2&&r.insiders<=3&&r.linked<=3&&r.peak>0&&c.market.mc>=r.peak*.5;
-   const delay=near?45*60e3:r.error?90*60e3:4*3600e3;
+   const act=activity(c),popular=act&&act.buys_1h+act.sells_1h>=40&&act.volume_1h_usd>=1000&&c.market.volume>=10000;
+   const delay=near||popular&&r.score>=MIN_SCORE?45*60e3:r.error?90*60e3:4*3600e3;
    return now-time>delay && !(c.hint_score!==undefined&&c.hint_score<MIN_SCORE&&now-Date.parse(c.score_at)<30*60e3);
  });
  // Prioritize recently high-scoring and already viable candidates; rotate unscanned contracts by age of attempt.
@@ -183,13 +195,16 @@ async function run(previous:any){
    p+=days===null?3:days<=7?22:days<=30?8:0;
    p+=c.market.liquidity>=2000&&c.market.volume>=2000?12:0;
    p+=c.market.mc>=10000&&c.market.mc<=25000?25:0;
-   p+=c.priority/10;
+   p+=c.priority/10; const a=activity(c);if(a&&a.buys_1h+a.sells_1h>=40&&a.volume_1h_usd>=1000&&c.market.volume>=10000){p+=Math.min(25,activityRank(c)/5);if(c.category==="Meme / Community")p+=18;}
    if([rec?.score,rec?.top10,rec?.bundlers,rec?.insiders,rec?.linked,rec?.peak].every(v=>num(v)!==null)&&rec.score>=MIN_SCORE&&rec.top10<=23&&rec.bundlers<=2&&rec.insiders<=3&&rec.linked<=3)p+=50;
    return p;
  }
  queue.sort((a,b)=>ranking(b)-ranking(a)||((riskMap.get(a.contract)?.checked_at||"").localeCompare(riskMap.get(b.contract)?.checked_at||""))||b.market.volume-a.market.volume);
  let scanned=0;
- const chosen:any[]=[];const bandCandidate=queue.find(c=>c.market.mc>=10000&&c.market.mc<=25000);if(bandCandidate&&allowance>0)chosen.push(bandCandidate);for(const q of queue){if(chosen.length>=allowance)break;if(!chosen.includes(q))chosen.push(q);}
+ const chosen:any[]=[];const bandCandidate=queue.find(c=>c.market.mc>=10000&&c.market.mc<=25000);if(bandCandidate&&allowance>0)chosen.push(bandCandidate);
+ const hotCandidate=queue.filter(c=>!chosen.includes(c)&&c.category==="Meme / Community"&&activityRank(c)>0&&c.market.volume>=10000&&activity(c)!.buys_1h+activity(c)!.sells_1h>=40&&activity(c)!.volume_1h_usd>=1000).sort((a,b)=>activityRank(b)-activityRank(a))[0];
+ if(hotCandidate&&chosen.length<allowance)chosen.push(hotCandidate);
+ for(const q of queue){if(chosen.length>=allowance)break;if(!chosen.includes(q))chosen.push(q);}
  await Promise.all(chosen.map(async c=>{
    const checked_at=new Date().toISOString();let data:any={error:"Scan unavailable"};
    try{
@@ -218,7 +233,7 @@ async function run(previous:any){
    const basePeak=fresh?num(risk.peak):null;
    const peak=basePeak!==null&&basePeak>0?Math.max(basePeak,c.market.mc,prior?.risk_at===risk.checked_at?(num(prior.observed_peak)??0):0):null;
    const drop=peak!==null?Math.max(0,100*(1-c.market.mc/peak)):null;
-   return {contract:c.contract,name:c.name||c.symbol||c.contract.slice(0,6),symbol:c.symbol||"",image_url:c.image_url||null,sources:c.sources,dex:c.dex||null,created_at:risk.created_at??c.created_at??null,market_cap_usd:c.market.mc,liquidity_usd:c.market.liquidity,volume_24h_usd:c.market.volume,market_at:c.market.at,market_source:c.market.source,launch:l,score:fresh?pct(risk.score):null,top10:fresh?pct(risk.top10):null,bundlers:fresh?pct(risk.bundlers):null,insiders:fresh?pct(risk.insiders):null,linked:fresh?pct(risk.linked):null,ath_drop:drop,observed_peak:peak,risk_at:fresh?risk.checked_at:null,ath_source:fresh?risk.ath_source:null};
+   return {contract:c.contract,name:c.name||c.symbol||c.contract.slice(0,6),symbol:c.symbol||"",image_url:c.image_url||null,sources:c.sources,dex:c.dex||null,created_at:risk.created_at??c.created_at??null,market_cap_usd:c.market.mc,liquidity_usd:c.market.liquidity,volume_24h_usd:c.market.volume,market_at:c.market.at,market_source:c.market.source,launch:l,score:fresh?pct(risk.score):null,top10:fresh?pct(risk.top10):null,bundlers:fresh?pct(risk.bundlers):null,insiders:fresh?pct(risk.insiders):null,linked:fresh?pct(risk.linked):null,ath_drop:drop,observed_peak:peak,risk_at:fresh?risk.checked_at:null,ath_source:fresh?risk.ath_source:null,category:c.category??null,category_at:c.category_at??null,category_evidence:c.category_evidence??null,activity:activity(c)};
  }).sort((a,b)=>(b.score??-1)-(a.score??-1)||b.volume_24h_usd-a.volume_24h_usd);
  // Record every seen $10k–$25k coin, including unscanned market-only candidates.
  // Continue sampling recent cohorts even after they leave the discovery MC range.
