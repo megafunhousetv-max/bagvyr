@@ -4081,9 +4081,11 @@ aria-controls="premiumSection"
 </div>
 <div data-da-page-view="strategies" hidden>
   <article class="da-card"><div class="da-toolbar"><h3>Strategy experiments</h3><span class="da-status" data-da-strategy-state></span></div>
-    <p class="da-sub">Nine separate virtual portfolios. Each starts with the same budget; the balances are not added together.</p>
+    <p class="da-sub">Independent virtual portfolios. Each starts with the same budget; balances are not combined.</p>
+    <p class="da-sub" data-da-kol-feed>KOL feed loading…</p>
+    <p class="da-sub" data-da-kol-review></p>
     <div class="da-strategy-grid" data-da-strategies></div>
-    <details><summary>How the AI selects a strategy</summary><p>Selection requires at least 40 matched trades across four dates and independent chronological validation. Until then all results are experiments, not a confirmed winner.</p></details>
+    <details><summary>How the AI selects a strategy</summary><p>Standard and KOL experiments use separate chronological holdouts. KOL variants require a recent observed wallet buy and full existing scanner risk checks. The matching controls use identical sizing and exit rules without the KOL condition (the KOL trailing variant can also exit after an observed sale by an entry wallet). Until enough closed results exist, there is no validated winner. Simulated costs and market snapshots are estimates.</p></details>
   </article>
 </div>
 <div data-da-page-view="learning" hidden>
@@ -8037,7 +8039,7 @@ const fields = {
 <script src="admin-rugmemory.js?v=7" defer></script>
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
 <script src="kol-intelligence.js?v=2"></script>
-<script src="admin-discovery-agent.js?v=6"></script>
+<script src="admin-discovery-agent.js?v=7"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
