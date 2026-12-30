@@ -6,7 +6,7 @@
 .ri-map-sub,.ri-map-foot{font-size:12px!important;font-weight:400;color:var(--map-muted)!important;line-height:1.55!important;margin:0}
 .ri-map-totals{display:flex;gap:5px;flex-wrap:wrap}
 .ri-map-count{font-size:11px;color:#e8c89f;background:#29241e;border:1px solid #594735;border-radius:30px;padding:5px 9px;white-space:nowrap}
-.ri-map-stage{position:relative;overflow:hidden;isolation:isolate;container-type:size;margin:14px 0 10px;border:1px solid #4f4438;border-radius:12px;width:100%;height:var(--ri-map-height,440px);min-height:280px;max-height:540px;background:radial-gradient(ellipse at 50% 50%,#34291f8c 0%,transparent 66%),radial-gradient(circle,#a4977c30 1px,transparent 1.4px) 0 0/22px 22px,#111214;cursor:grab;touch-action:pan-y}
+.ri-map-stage{position:relative;overflow:hidden;overflow:clip;isolation:isolate;container-type:size;margin:14px 0 10px;border:1px solid #4f4438;border-radius:12px;width:100%;height:var(--ri-map-height,440px);min-height:280px;max-height:540px;background:radial-gradient(ellipse at 50% 50%,#34291f8c 0%,transparent 66%),radial-gradient(circle,#a4977c30 1px,transparent 1.4px) 0 0/22px 22px,#111214;cursor:grab;touch-action:pan-y}
 .ri-map-stage::before{content:"";position:absolute;inset:-15%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 36% 47%,#bd8b3c18 0%,transparent 39%),radial-gradient(ellipse at 66% 56%,#8765be13 0%,transparent 36%);animation:ri-map-ambient 9s ease-in-out infinite alternate}
 .ri-map-stage.ri-map-provider::before{background:radial-gradient(ellipse at 50% 51%,#e0ad5d27 0%,transparent 48%),radial-gradient(ellipse at 29% 42%,#89682613 0%,transparent 36%)}
 .ri-map-stage.ri-map-dragging{cursor:grabbing;touch-action:none}
