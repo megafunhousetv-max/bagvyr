@@ -139,7 +139,7 @@ async function refresh(){
  busy=true;renderControls();
  try{
   const rel="*,ri_sd_signals(entry_snapshot,last_at,last_mc,last_price)";
-  const [config,st,summary,paper,open,closed,signals,variants,positions]=await Promise.all([
+  const [config,st,summary,paper,open,closed,signals,variants,positions,kol]=await Promise.all([
    client.from("ri_sd_agent_settings").select("paper_enabled,paper_budget,public_wallet").eq("id",true).single(),
    client.from("ri_sd_agent_state").select("model,report,updated_at,last_review_day,last_tick_at").eq("id",true).single(),
    client.rpc("ri_sd_agent_summary"),client.rpc("ri_sd_agent_paper_summary"),
@@ -147,7 +147,8 @@ async function refresh(){
    client.from("ri_sd_paper_positions").select(rel,{count:"exact"}).not("closed_at","is",null).order("closed_at",{ascending:false}).range(closedPage*HISTORY,(closedPage+1)*HISTORY-1),
    client.from("ri_sd_signals").select("contract,announced_at,entry_mc,entry_price,last_at,last_mc,last_price,outcome_mc,price_change_pct,mc_change_pct,outcome_status,outcome_at,risk_notes,entry_snapshot",{count:"exact"}).order("announced_at",{ascending:false}).range(page*BATCH,(page+1)*BATCH-1),
    client.rpc("ri_sd_strategy_summary"),
-   client.from("ri_sd_strategy_positions").select("strategy_id,contract,units,last_at,last_price,last_liquidity").is("closed_at",null).limit(100)
+   client.from("ri_sd_strategy_positions").select("strategy_id,contract,units,last_at,last_price,last_liquidity").is("closed_at",null).limit(100),
+   client.rpc("ri_sd_kol_dashboard")
   ]);
   const responses=[config,st,summary,paper,open,closed,signals,variants,positions];if(responses.some(r=>r.error)||!config.data||!st.data||!paper.data||!summary.data)throw Error("Admin data unavailable");
   current={config:config.data,state:st.data,summary:summary.data,paper:paper.data};total=signals.count??0;closedTotal=closed.count??0;
@@ -171,10 +172,16 @@ async function refresh(){
   if(!liveWatch.length)cardEmpty(watchBox,"Waiting for eligible tokens.");
   set(get("open-count"),"("+String(p.open??0)+")");set(get("closed-count"),"("+String(p.closed??0)+")");set(get("watch-count"),total+" tracked · "+(s.pending??0)+" awaiting 24h");
   const list=Array.isArray(variants.data)?variants.data:[];
-  list.sort((a,b)=>{const order={quick:0,balanced:1,patient:2},aType=a.id.split("-")[0],bType=b.id.split("-")[0];return (order[aType]??9)-(order[bType]??9)||a.size_pct-b.size_pct;});
-  for(const v of list){const card=el("article",undefined,"da-strategy"),name=v.id.split("-")[0],label=name.charAt(0).toUpperCase()+name.slice(1)+" · "+v.size_pct+"%";card.append(el("h4",label));const resultCell=el("div","—","da-result"),note=el("small","Latest estimate");card.append(resultCell,note);const grid=el("div",undefined,"da-metrics"),equityCell=metric(grid,"Portfolio value",usd(v.equity));metric(grid,"Realized P&L",usd(v.realized_pnl),cls(v.realized_pnl));metric(grid,"Stop / target","−"+v.stop_pct+"% / +"+v.target_pct+"%");metric(grid,"Insider exit",v.insider_exit_pct+"%");metric(grid,"Open / closed",(v.open??0)+" / "+(v.closed??0));metric(grid,"Wins",v.wins??0);card.append(grid);variantBox.append(card);liveVariants.push({count:Number(v.open??0),cash:num(v.cash),budget:num(v.budget),equityCell,resultCell,note,positions:(positions.data||[]).filter(r=>r.strategy_id===v.id)});}
+  list.sort((a,b)=>{const order={quick:0,balanced:1,patient:2,kolquick:3,koltrend:4,koltrail:5,controlquick:6,controltrend:7,controltrail:8},aType=a.id.split("-")[0],bType=b.id.split("-")[0];return (order[aType]??9)-(order[bType]??9)||a.size_pct-b.size_pct;});
+  let lastGroup=null;
+  for(const v of list){const group=v.id.startsWith("kol")?"KOL-confirmed entries":v.id.startsWith("control")?"Comparison without KOL condition":"Standard strategies";
+    if(group!==lastGroup){const heading=el("h4",group);heading.style.gridColumn="1 / -1";heading.style.margin="12px 0 0";variantBox.append(heading);lastGroup=group;}
+    const card=el("article",undefined,"da-strategy"),label=v.label||v.id;card.append(el("h4",label));const resultCell=el("div","—","da-result"),note=el("small","Latest estimate");card.append(resultCell,note);const grid=el("div",undefined,"da-metrics"),equityCell=metric(grid,"Portfolio value",usd(v.equity));metric(grid,"Realized P&L",usd(v.realized_pnl),cls(v.realized_pnl));metric(grid,"Stop / target","−"+v.stop_pct+"% / +"+v.target_pct+"%");metric(grid,"Insider exit",v.insider_exit_pct+"%");metric(grid,"Open / closed",(v.open??0)+" / "+(v.closed??0));metric(grid,"Wins / losses",(v.wins??0)+" / "+(v.losses??0));metric(grid,"Average win",pct(v.avg_win_pct),cls(v.avg_win_pct));metric(grid,"Average loss",pct(v.avg_loss_pct),cls(v.avg_loss_pct));metric(grid,"Loss ≥ 50%",v.severe_losses??0);card.append(grid);variantBox.append(card);liveVariants.push({count:Number(v.open??0),cash:num(v.cash),budget:num(v.budget),equityCell,resultCell,note,positions:(positions.data||[]).filter(r=>r.strategy_id===v.id)});}
   if(!list.length)cardEmpty(variantBox,"No strategies yet.");
-  const review=st.data.report?.strategy_review;set(get("strategy-state"),review?.selected_strategy?"Validated: "+review.selected_strategy:"Testing · no validated winner");
+  const review=st.data.report?.strategy_review,kReview=st.data.report?.kol_strategy_review;
+  set(get("strategy-state"),kReview?.selected_strategy?"KOL validated (paper): "+kReview.selected_strategy:review?.selected_strategy?"Standard validated (paper): "+review.selected_strategy:"Testing · no validated winner");
+  const kFeed=get("kol-feed"),k=kol?.data;if(kFeed)set(kFeed,k&&!kol.error?"KOL wallets sampled: "+k.sampled+" / "+k.wallets+" · "+k.limited+" limited · Last 24h: "+k.buys+" buys / "+k.sells+" sells · Updated "+tm(k.updated_at):"KOL feed coverage unavailable");
+  const kNote=get("kol-review");if(kNote)set(kNote,kReview?.selected_strategy?"Independent paper holdout candidate: "+kReview.selected_strategy:"KOL comparison collecting outcomes · no proven advantage yet");
   set(get("model"),m.status==="active"?"Validated model active":"Collecting outcomes");
   stats("overview",[["Tracked coins",s.announced??0],["Waiting for 24h",s.pending??0],["Measured 24h",s.measured??0],["Research samples",s.research_observed??0],["Research measured",s.research_measured??0],["Loss > 50%",s.severe??0,"da-negative"],["Up / down",(s.up??0)+" / "+(s.down??0)],["Median price change",pct(s.median_pct),cls(s.median_pct)]]);
   stats("daily",[["Measured last review",daily.measured??"—"],["Up / down",(daily.up??"—")+" / "+(daily.down??"—")],["Severe",daily.severe??"—"],["Average return",pct(daily.average_pct),cls(daily.average_pct)],["Training / holdout",(m.train_samples??0)+" / "+(m.validation_samples??0)],["Eligible measured input",m.eligible_samples??"—"],["Research measured input",m.research_samples??"—"]]);
