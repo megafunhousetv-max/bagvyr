@@ -5,6 +5,69 @@ const get=k=>panel.querySelector("[data-da-"+k+"]"),views=[...panel.querySelecto
 const BATCH=15,HISTORY=10, CA=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, FRESH=15000, ENGINE_FRESH=600000;
 let current=null,busy=false,page=0,total=0,closedPage=0,closedTotal=0,activeView="portfolio",editBudget=false,editWallet=false;
 let liveOpen=[],liveClosed=[],liveWatch=[],liveVariants=[],livePortfolio=null,liveBusy=false,liveRetryAt=0,liveFailure="",liveFetchedAt=0,failures=0;
+let ideas=[],ideasBusy=false,ideasNext=0,ideasUpdated=0,ideasError=false;
+const IDEA_MIN_MC=10000,IDEA_MAX_MC=40000,IDEA_MC_SCAN_MAX=60000,IDEA_SIZE=.05,IDEA_STOP=.10,IDEA_TARGET=.20,IDEA_MAX_POSITIONS=4;
+const ideaBudget=()=>{const v=num(get("ideas-budget")?.value);return v!==null&&v>=1&&v<=1000000?v:null;};
+function ideaRisk(r,q,now=Date.now()){
+ const problems=[];
+ const finiteWithin=(value,min,max)=>num(value)!==null&&num(value)>=min&&num(value)<=max;
+ if(!ideasUpdated||now-ideasUpdated>240000||ideasUpdated>now+60000)problems.push("Discovery snapshot stale");
+ if(!q||now-q.at>FRESH||q.at>now+60000||missing.has(r.contract)||positive(q.price)===null||positive(q.mc)===null)problems.push("Fresh market data unavailable");
+ if(!q||!finiteWithin(q.mc,IDEA_MIN_MC,IDEA_MAX_MC))problems.push("MC outside $10K–$40K");
+ if(!date(r.risk_at)||now-date(r.risk_at)>3600000||date(r.risk_at)>now+60000)problems.push("Risk scan stale");
+ for(const [key,min,max,label] of [["score",80,100,"Score below 80 or unknown"],["bundlers",0,6,"Bundle above 6% or unknown"],["insiders",0,3,"Insiders above 3% or unknown"],["linked",0,3,"Linked above 3% or unknown"],["top10",0,23,"Top 10 above 23% or unknown"],["ath_drop",0,40,"ATH drop above 40% or unknown"]])if(!finiteWithin(r[key],min,max))problems.push(label);
+ if(!q||positive(q.liq)===null||q.liq<2000)problems.push("Liquidity below $2K or unknown");
+ if(!q||positive(q.vol)===null||q.vol<2000)problems.push("24h volume below $2K or unknown");
+ return problems;
+}
+function makeIdea(r){
+ const card=el("article",undefined,"da-trade"),head=el("div",undefined,"da-trade-head"),badge=el("strong","Checking…"),title=token({contract:r.contract,entry_snapshot:r});
+ head.append(title,badge);card.append(head);
+ const ca=el("div",r.contract,"da-sub");ca.style.overflowWrap="anywhere";card.append(ca);
+ const grid=el("div",undefined,"da-metrics"),mc=metric(grid,"Market cap","—"),px=metric(grid,"Reference price","—"),liq=metric(grid,"Liquidity","—"),vol=metric(grid,"24h volume","—");
+ metric(grid,"Scanner score",num(r.score)===null?"—":r.score+"/100");metric(grid,"ATH drop",share(r.ath_drop));metric(grid,"Top 10",share(r.top10));metric(grid,"Bundle",share(r.bundlers));metric(grid,"Insiders",share(r.insiders));metric(grid,"Linked",share(r.linked));
+ card.append(grid);
+ const plan=el("div",undefined,"da-metrics"),size=metric(plan,"Example position","—"),stop=metric(plan,"Stop reference","—"),target=metric(plan,"Profit reference","—"),worst=metric(plan,"Gross P&L at references","—");
+ plan.hidden=true;card.append(plan);
+ const why=el("p","Checking market…","da-sub"),riskTime=el("small","Risk scan "+tm(r.risk_at));card.append(why,riskTime);
+ return {r,card,badge,mc,px,liq,vol,plan,size,stop,target,worst,why};
+}
+function paintIdeas(){
+ if(activeView!=="ideas")return;
+ const budget=ideaBudget(),size=budget===null?null:Math.floor(budget*IDEA_SIZE*100)/100;
+ set(get("ideas-budget-info"),size===null||size<=0?"Enter a valid reference budget.":"Example only: "+usd(size)+" / position · up to "+IDEA_MAX_POSITIONS+" positions ("+usd(size*IDEA_MAX_POSITIONS)+") · stop −10% / target +20%.");
+ const active=current?.state?.model?.status==="active";
+ let pass=0,shown=0,waiting=0;
+ for(const x of ideas){
+  const q=quotes.get(x.r.contract),fresh=q&&Date.now()-q.at<=FRESH&&!missing.has(x.r.contract),liveMC=fresh?positive(q.mc):null,scannerMC=positive(x.r.market_cap_usd),reference=liveMC??scannerMC;
+  x.card.hidden=reference===null||reference<IDEA_MIN_MC||reference>IDEA_MAX_MC;
+  if(x.card.hidden)continue;shown++;
+  const reasons=ideaRisk(x.r,fresh?q:null),eligible=!reasons.length&&!ideasError&&size!==null&&size>0;
+  if(eligible)pass++;else if(!fresh)waiting++;
+  set(x.mc,usd(reference)+(liveMC===null?" · snapshot":""));set(x.px,price(fresh?q.price:null));set(x.liq,usd(fresh?q.liq:null));set(x.vol,usd(fresh?q.vol:null));
+  set(x.badge,eligible?"Passes filters":fresh?"Watch only":"Waiting for quote",eligible?"da-positive":"da-sub");
+  x.plan.hidden=!eligible;
+  if(eligible){set(x.size,usd(size));set(x.stop,"−10% · "+price(q.price*(1-IDEA_STOP)));set(x.target,"+20% · "+price(q.price*(1+IDEA_TARGET)));set(x.worst,usd(-size*IDEA_STOP)+" / +"+usd(size*IDEA_TARGET));}
+  set(x.why,eligible?(active?"Research model available; outcome still uncertain.":"Rule-based watchlist · model not validated yet."):ideasError?"Discovery unavailable: wait for a fresh scan.":reasons.join(" · ")||"Reference budget invalid");
+ }
+ set(get("ideas-status"),ideasError?"Discovery data unavailable":ideasBusy&&!ideasUpdated?"Loading discovery…":pass+" passing · "+shown+" in range"+(waiting?" · "+waiting+" awaiting live quotes":"")+" · "+(active?"Research model active":"AI still learning"));
+ const empty=get("ideas-empty");empty.hidden=shown>0;set(empty,ideasError?"Could not load discovery data. Retry shortly.":ideasBusy&&!ideasUpdated?"Checking discovery…":"No coins in the $10K–$40K range right now. Nothing is forced into the list.");
+}
+async function refreshIdeas(force=false){
+ if(activeView!=="ideas"||!visible()||ideasBusy||(!force&&Date.now()<ideasNext))return;
+ const client=window.BAGVYR_ADMIN_CLIENT;if(!client)return;
+ ideasBusy=true;ideasNext=Date.now()+30000;paintIdeas();
+ try{
+  const result=await client.from("ri_smart_discovery_cache").select("snapshot,updated_at").eq("id",true).single();
+  if(result.error||!result.data||!Array.isArray(result.data.snapshot?.items))throw Error("Discovery unavailable");
+  ideasUpdated=date(result.data.updated_at);ideasError=false;
+  const items=result.data.snapshot.items.filter(x=>CA.test(x?.contract||"")&&positive(x.market_cap_usd)!==null&&x.market_cap_usd<=IDEA_MC_SCAN_MAX);
+  const unique=[...new Map(items.map(x=>[x.contract,x])).values()];
+  unique.sort((a,b)=>(Number(b.market_cap_usd<=IDEA_MAX_MC)-Number(a.market_cap_usd<=IDEA_MAX_MC))||(num(b.score)??-1)-(num(a.score)??-1));
+  ideas=unique.slice(0,30).map(makeIdea);get("ideas-list").replaceChildren(...ideas.map(x=>x.card));
+ }catch{ideasError=true;}
+ finally{ideasBusy=false;paintIdeas();void liveTick();}
+}
 const quotes=new Map(),saved=new Map(),missing=new Set(),expandedDetails=new Set();
 const num=x=>x!==null&&x!==undefined&&String(x).trim()!==""&&Number.isFinite(Number(x))?Number(x):null;
 const positive=x=>num(x)!==null&&Number(x)>0?Number(x):null;
@@ -56,7 +119,7 @@ function paintQuote(r){
 }
 function selectPairs(batch,pairs,at){
  const best=new Map(),want=new Set(batch);
- for(const p of pairs){const ca=p?.baseToken?.address,px=positive(p?.priceUsd),liq=nonnegative(p?.liquidity?.usd),mc=nonnegative(p?.marketCap);if(p?.chainId!=="solana"||!want.has(ca)||(px===null&&mc===null)||liq===null)continue;const old=best.get(ca);if(!old||liq>old.liq)best.set(ca,{price:px,mc,liq,at});}
+ for(const p of pairs){const ca=p?.baseToken?.address,px=positive(p?.priceUsd),liq=nonnegative(p?.liquidity?.usd),mc=nonnegative(p?.marketCap);if(p?.chainId!=="solana"||!want.has(ca)||(px===null&&mc===null)||liq===null)continue;const old=best.get(ca);if(!old||liq>old.liq)best.set(ca,{price:px,mc,liq,vol:nonnegative(p?.volume?.h24),at});}
  return best;
 }
 function mergeQuote(ca,q){
@@ -72,12 +135,13 @@ function mark(r){
  return null;
 }
 function sumMarks(rows,count){if(rows.length!==count)return null;const xs=rows.map(mark);return xs.some(x=>x===null)?null:{value:xs.reduce((s,x)=>s+x.value,0),live:xs.every(x=>x.live)};}
-const liveIds=()=>[...new Set([...liveOpen,...(activeView==="portfolio"?liveClosed:[]),...(activeView==="watch"?liveWatch:[]),...(activeView==="strategies"?liveVariants.flatMap(v=>v.positions):[])].map(r=>r.contract).filter(ca=>CA.test(ca||"")))];
+const liveIds=()=>[...new Set([...liveOpen,...(activeView==="portfolio"?liveClosed:[]),...(activeView==="watch"?liveWatch:[]),...(activeView==="ideas"?ideas.map(x=>x.r):[]),...(activeView==="strategies"?liveVariants.flatMap(v=>v.positions):[])].map(r=>r.contract).filter(ca=>CA.test(ca||"")))];
 function paint(){
  if(!visible()||!current)return;
  for(const r of liveOpen){paintQuote(r);const v=mark(r),pl=v===null?null:v.value-Number(r.cost_usd);set(r.valueCell,usd(v?.value));set(r.resultCell,usd(pl),cls(pl));set(r.returnCell,pct(delta(v?.value,r.cost_usd)),cls(pl));set(r.markNote,v?.live?"Live estimate":v?"Latest scanner estimate":"Value unavailable");}
  if(activeView==="portfolio")for(const r of liveClosed)paintQuote(r);
  if(activeView==="watch")for(const r of liveWatch)paintQuote(r);
+ if(activeView==="ideas")paintIdeas();
  if(livePortfolio){const v=sumMarks(liveOpen,livePortfolio.count),eq=v!==null&&livePortfolio.cash!==null?v.value+livePortfolio.cash:null,pl=eq!==null&&livePortfolio.budget!==null?eq-livePortfolio.budget:null;set(livePortfolio.equityCell,usd(eq));set(livePortfolio.pnlCell,usd(pl),cls(pl));set(get("value-status"),v?v.live?"Portfolio valued from latest market quotes.":"Portfolio includes last scanner estimates.":"Portfolio value temporarily unavailable; cash and closed trades remain recorded.");}
  if(activeView==="strategies")for(const v of liveVariants){const m=sumMarks(v.positions,v.count),eq=m!==null&&v.cash!==null?m.value+v.cash:null,pl=eq!==null&&v.budget!==null?eq-v.budget:null;set(v.equityCell,usd(eq));set(v.resultCell,usd(pl),"da-result "+cls(pl));set(v.note,m?m.live?"Live estimate":"Scanner estimate":"Value unavailable");}
  const ids=liveIds(),ready=ids.filter(ca=>{const p=bestField(ca,"price"),m=bestField(ca,"mc");return p?.fresh&&m?.fresh;}).length;
@@ -99,7 +163,7 @@ async function liveTick(){
   else{liveFailure="";failures=0;liveRetryAt=0;}
   // Keep the last known quote rather than erasing it when a provider omits a token.
   // Limit cache to the current data set to avoid unbounded growth across pages.
-  const keep=new Set([...liveOpen,...liveClosed,...liveWatch,...liveVariants.flatMap(v=>v.positions)].map(r=>r.contract));for(const ca of quotes.keys())if(!keep.has(ca)){quotes.delete(ca);missing.delete(ca);}
+  const keep=new Set([...liveOpen,...liveClosed,...liveWatch,...ideas.map(x=>x.r),...liveVariants.flatMap(v=>v.positions)].map(r=>r.contract));for(const ca of quotes.keys())if(!keep.has(ca)){quotes.delete(ca);missing.delete(ca);}
  }finally{liveBusy=false;paint();}
 }
 function makeTrade(r,closed){
@@ -196,7 +260,7 @@ async function refresh(){
   const aspects=get("aspects");aspects.replaceChildren();const groups=st.data.report?.aspect_review||[];if(!groups.length)emptyTable(aspects,"Waiting for at least 5 measured 24h outcomes per group.",5);
   for(const a of groups){const tr=el("tr");cell(tr,a.aspect+" · "+a.group);cell(tr,a.n);cell(tr,a.up_pct+"%");cell(tr,a.severe_pct+"%");cell(tr,pct(a.median_pct),cls(a.median_pct));aspects.append(tr);}
   set(get("page"),(page+1)+" / "+Math.max(1,Math.ceil(total/BATCH)));set(get("closed-page"),(closedPage+1)+" / "+Math.max(1,Math.ceil(closedTotal/HISTORY)));
-  paint();void liveTick();
+  paint();void liveTick();void refreshIdeas();
  }catch(e){set(get("sync"),"Admin data refresh delayed. Retrying automatically.");console.warn("Trading lab refresh:",e.message);}
  finally{busy=false;renderControls();}
 }
@@ -206,9 +270,11 @@ async function save(patch){
  catch{set(get("sync"),"Settings not saved. Check admin permission and the paper budget.");}
  finally{busy=false;renderControls();void refresh();}
 }
-function switchView(view){activeView=view;for(const p of views)p.hidden=p.dataset.daPageView!==view;for(const t of tabs)t.setAttribute("aria-pressed",String(t.dataset.daView===view));paint();void liveTick();}
+function switchView(view){activeView=view;for(const p of views)p.hidden=p.dataset.daPageView!==view;for(const t of tabs)t.setAttribute("aria-pressed",String(t.dataset.daView===view));paint();void liveTick();if(view==="ideas")void refreshIdeas(true);}
 for(const t of tabs)t.addEventListener("click",()=>switchView(t.dataset.daView));
 get("budget").addEventListener("input",()=>editBudget=true);
+if(get("ideas-budget"))get("ideas-budget").addEventListener("input",paintIdeas);
+if(get("ideas-refresh"))get("ideas-refresh").addEventListener("click",()=>void refreshIdeas(true));
 get("wallet").addEventListener("input",()=>editWallet=true);
 get("toggle").onclick=()=>{if(!current)return;if(current.config.paper_enabled){void save({paper_enabled:false});return;}const budget=num((!current.paper.open&&!current.paper.closed)?get("budget").value:current.config.paper_budget);if(budget===null||budget<=0||budget>100000000){switchView("settings");set(get("sync"),"Enter a valid virtual starting balance in Settings.");get("budget").focus();return;}void save(current.config.paper_budget===null||(!current.paper.open&&!current.paper.closed)?{paper_budget:budget,paper_enabled:true}:{paper_enabled:true});};
 get("save-wallet").onclick=()=>{const v=get("wallet").value.trim();if(v&&!CA.test(v)){set(get("sync"),"Enter a public Solana address only, not a private key.");return;}void save({public_wallet:v||null});};

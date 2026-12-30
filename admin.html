@@ -4057,6 +4057,7 @@ aria-controls="premiumSection"
 </div>
 <nav class="da-nav" aria-label="Trading lab sections">
   <button type="button" data-da-view="portfolio" aria-pressed="true">Portfolio</button>
+  <button type="button" data-da-view="ideas" aria-pressed="false">Trade ideas</button>
   <button type="button" data-da-view="watch" aria-pressed="false">Tracked coins</button>
   <button type="button" data-da-view="strategies" aria-pressed="false">Strategies</button>
   <button type="button" data-da-view="learning" aria-pressed="false">AI Learning</button>
@@ -4071,6 +4072,16 @@ aria-controls="premiumSection"
     <div class="da-toolbar"><h3>Closed trades <span data-da-closed-count class="da-status"></span></h3><span class="da-sub">Result at sale is fixed</span></div>
     <div data-da-trade-history class="da-trade-grid"></div>
     <div class="da-pagination"><button data-da-closed-prev type="button" disabled>Previous</button><span data-da-closed-page>1 / 1</span><button data-da-closed-next type="button" disabled>Next</button></div>
+  </article>
+</div>
+<div data-da-page-view="ideas" hidden>
+  <article class="da-card">
+    <div class="da-toolbar"><div><h3>Manual trade ideas</h3><span data-da-ideas-status class="da-sub" role="status">Waiting for discovery…</span></div><button type="button" data-da-ideas-refresh>Refresh ideas</button></div>
+    <div class="da-controls"><label>Reference budget ($)<input type="number" step="1" min="1" max="1000000" value="100" data-da-ideas-budget></label></div>
+    <p class="da-sub" data-da-ideas-budget-info></p>
+    <p class="da-sub">Illustrative plans from scanner filters; not proven recommendations. No orders or funds are reserved. Gross targets exclude fees and slippage; losses can exceed the stop reference, including the full position.</p>
+    <div class="da-trade-grid" data-da-ideas-list></div><div class="da-empty" data-da-ideas-empty>Checking discovery…</div>
+    <details><summary>Filter rules</summary><p>MC $10K–$40K · Score ≥80 · Bundle ≤6% · Insider ≤3% · Linked ≤3% · Top 10 ≤23% · ATH drop ≤40% · liquidity and 24h volume ≥$2K. Requires recent risk data and current DEX market data. Non-matching coins are watch-only without trade parameters. No guaranteed return.</p></details>
   </article>
 </div>
 <div data-da-page-view="watch" hidden>
@@ -8055,7 +8066,7 @@ const fields = {
 <script src="admin-rugmemory.js?v=7" defer></script>
 <script src="admin-rugmemory-groups.js?v=2" defer></script>
 <script src="kol-intelligence.js?v=2"></script>
-<script src="admin-discovery-agent.js?v=8"></script>
+<script src="admin-discovery-agent.js?v=9"></script>
 <script src="admin-live-wallet.js?v=2"></script>
 <script src="youtube.js?v=3" defer></script>
 <script src="AI.js?v=7" defer></script>
