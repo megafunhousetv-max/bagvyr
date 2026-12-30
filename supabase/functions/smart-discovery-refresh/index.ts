@@ -3,13 +3,33 @@ const API = "https://bagvyr-api.megafunhousetv.workers.dev";
 const DEX = "https://api.dexscreener.com";
 const GECKO = "https://api.geckoterminal.com/api/v2/networks/solana";
 const CA = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const MIN_MC = 12000, MAX_POOL = 240, RISK_FRESH = 60 * 60e3;
+const MIN_MC = 10000, MAX_POOL = 240, RISK_FRESH = 60 * 60e3, MIN_SCORE=80, HOURLY_SCAN_LIMIT=48, CYCLE_SCAN_LIMIT=3;
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {auth:{persistSession:false,autoRefreshToken:false}});
 const num = (x:any):number|null => (x !== null && x !== undefined && (typeof x==="number" || (typeof x==="string" && x.trim()!=="")) && Number.isFinite(Number(x)) && Number(x)>=0) ? Number(x):null;
 const pct = (x:any):number|null => {const n=num(x);return n!==null&&n<=100?n:null};
 const str = (v:any, max=120) => typeof v==="string"?v.slice(0,max):"";
 const date = (x:any):number|null => {if(x===null||x===undefined||x==="")return null;const t=typeof x==="number"||/^\d{10,13}$/.test(String(x))?Number(x)*(Number(x)<1e11?1000:1):Date.parse(String(x));return Number.isFinite(t)&&t>0&&t<=Date.now()+60000?t:null};
 const iso=(n:number|null)=>n===null?null:new Date(n).toISOString();
+const localDay=(t=Date.now())=>{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Bratislava",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(t));const get=(type:string)=>p.find(x=>x.type===type)?.value;return get("year")+"-"+get("month")+"-"+get("day");};
+function complete(r:any){
+  const age=date(r.created_at), checked=date(r.risk_at), market=date(r.market_at);
+  return age!==null&&checked!==null&&market!==null&&Date.now()-checked<=RISK_FRESH&&Date.now()-market<=180000&&
+    ["score","top10","bundlers","insiders","linked","ath_drop"].every(k=>pct(r[k])!==null)&&
+    [r.market_cap_usd,r.liquidity_usd,r.volume_24h_usd].every(v=>num(v)!==null)&&r.market_cap_usd>=MIN_MC&&r.liquidity_usd>=1000&&r.volume_24h_usd>=1000&&
+    ["migrated","bonding","migration_pending"].includes(r.launch?.status)&&
+    (r.launch.status!=="bonding"||pct(r.launch.progress)!==null);
+}
+function featureVector(r:any):number[]|null{
+ if(!complete(r)||r.market_cap_usd<10000||r.market_cap_usd>25000)return null;
+ const age=(Date.now()-date(r.created_at)!)/864e5, mc=r.market_cap_usd;
+ return [r.score/100,r.top10/100,r.bundlers/100,r.insiders/100,r.linked/100,r.ath_drop/100,Math.log(mc/10000),Math.log1p(Math.min(100,r.liquidity_usd/mc)),Math.log1p(Math.min(100,r.volume_24h_usd/mc)),Math.log1p(Math.min(1000,Math.max(0,age))),r.launch.status==="migrated"?1:r.launch.status==="bonding"?0:.5];
+}
+function learningRank(r:any,m:any):number|null{
+ if(m?.status!=="active"||m.version!==1||!Array.isArray(m.weights)||m.weights.length!==12||!Array.isArray(m.mean)||m.mean.length!==11||!Array.isArray(m.scale)||m.scale.length!==11)return null;
+ const x=featureVector(r);if(!x)return null;
+ const z=x.reduce((s,v,i)=>s+m.weights[i+1]*Math.max(-5,Math.min(5,(v-m.mean[i])/Math.max(.0001,m.scale[i]))),m.weights[0]);
+ return Number.isFinite(z)?1/(1+Math.exp(-Math.max(-30,Math.min(30,z)))):null;
+}
 const json=(x:any,status=200)=>new Response(JSON.stringify(x),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 async function fetchJSON(url:string,ms=12000){const r=await fetch(url,{headers:{"accept":"application/json"},signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error("HTTP "+r.status);return await r.json();}
 function validLaunch(d:any,ca:string){
@@ -45,6 +65,7 @@ function riskData(a:any,ca:string){
 }
 async function run(previous:any){
  const now=Date.now(), sources:any[]=[];
+ const day=localDay(now+3600e3), sinceDay=localDay(now-2*864e5+3600e3);
  const previousByCa=new Map<string,any>((Array.isArray(previous?.items)?previous.items:[]).map((x:any)=>[x.contract,x]));
  const map=new Map<string,any>();
  function add(x:any,source:string,priority:number){
@@ -97,11 +118,11 @@ async function run(previous:any){
  collect("Pump.fun pools via GeckoTerminal",async()=>geckoRows(await fetchJSON(GECKO+"/dexes/pump-fun/pools?page=1")),86),
  collect("PumpSwap pools via GeckoTerminal",async()=>geckoRows(await fetchJSON(GECKO+"/dexes/pumpswap/pools?page=1")),84)
  ]);
- const riskRows=await query("ri_smart_discovery_risk",q=>q.select("contract,checked_at,data").gte("checked_at",new Date(now-24*3600e3).toISOString()).order("checked_at",{ascending:false}).limit(550));
+ const riskRows=await query("ri_smart_discovery_risk",q=>q.select("contract,checked_at,data").gte("checked_at",new Date(now-8*3600e3).toISOString()).order("checked_at",{ascending:false}).limit(550));
  const riskMap=new Map(riskRows.map(x=>[x.contract,x]));
  // Preserve previously qualified candidates while they remain in the current market refresh universe.
  for(const x of (Array.isArray(previous?.items)?previous.items:[]))if(riskMap.has(x.contract)&&date(x.market_at)!==null&&now-date(x.market_at)!<20*60e3){
-  add({...x,launch:x.launch}, "Previous discovery",x.score>=83?95:45);
+  add({...x,launch:x.launch}, "Previous discovery",x.score>=MIN_SCORE?95:45);
  }
  const total=map.size;
  // Hold a rotating slice of the lower-priority archive as well as today's discovery sources.
@@ -141,14 +162,14 @@ async function run(previous:any){
  const eligible=candidates.filter(c=>c.market?.mc>=MIN_MC&&c.market.liquidity!==null&&c.market.volume!==null&&c.market.liquidity>=1000&&c.market.volume>=1000&&date(c.market.at)!==null&&Date.now()-date(c.market.at)!<180000);
  // At most two scans per cycle and sixteen in any rolling hour. Existing scanner snapshots are reused.
  const startedHour=riskRows.filter(x=>now-Date.parse(x.checked_at)<3600e3).length;
- const allowance=Math.max(0,Math.min(2,16-startedHour));
+ const allowance=Math.max(0,Math.min(CYCLE_SCAN_LIMIT,HOURLY_SCAN_LIMIT-startedHour));
  const queue=eligible.filter(c=>{
    const old=riskMap.get(c.contract);
    const time=old?Date.parse(old.checked_at):0;
    const r=old?.data||{};
-   const near=[r.score,r.top10,r.bundlers,r.insiders,r.linked,r.peak].every(v=>num(v)!==null)&&r.score>=83&&r.top10<=23&&r.bundlers<=2&&r.insiders<=3&&r.linked<=3&&r.peak>0&&c.market.mc>=r.peak*.5;
+   const near=[r.score,r.top10,r.bundlers,r.insiders,r.linked,r.peak].every(v=>num(v)!==null)&&r.score>=MIN_SCORE&&r.top10<=23&&r.bundlers<=2&&r.insiders<=3&&r.linked<=3&&r.peak>0&&c.market.mc>=r.peak*.5;
    const delay=near?45*60e3:r.error?90*60e3:4*3600e3;
-   return now-time>delay && !(c.hint_score!==undefined&&c.hint_score<83&&now-Date.parse(c.score_at)<30*60e3);
+   return now-time>delay && !(c.hint_score!==undefined&&c.hint_score<MIN_SCORE&&now-Date.parse(c.score_at)<30*60e3);
  });
  // Prioritize recently high-scoring and already viable candidates; rotate unscanned contracts by age of attempt.
  function ranking(c:any){
@@ -157,17 +178,19 @@ async function run(previous:any){
    const score=c.score_at&&now-Date.parse(c.score_at)<7200e3?c.hint_score:null;
    const drop=c.hint_drop;
    // Prefer recent high-score, modest-drawdown coins with enough activity; retain some broad exploration.
-   let p=(score!==null&&score!==undefined?score>=83?40+(score-83)*2:0:12);
+   let p=(score!==null&&score!==undefined?score>=MIN_SCORE?40+(score-MIN_SCORE)*2:0:12);
    p+=drop===null||drop===undefined?8:drop<=40?45:drop<=50?25:drop>80?-25:-10;
    p+=days===null?3:days<=7?22:days<=30?8:0;
-   p+=c.market.liquidity>=5000&&c.market.volume>=5000?12:0;
+   p+=c.market.liquidity>=2000&&c.market.volume>=2000?12:0;
+   p+=c.market.mc>=10000&&c.market.mc<=25000?25:0;
    p+=c.priority/10;
-   if([rec?.score,rec?.top10,rec?.bundlers,rec?.insiders,rec?.linked,rec?.peak].every(v=>num(v)!==null)&&rec.score>=83&&rec.top10<=23&&rec.bundlers<=2&&rec.insiders<=3&&rec.linked<=3)p+=50;
+   if([rec?.score,rec?.top10,rec?.bundlers,rec?.insiders,rec?.linked,rec?.peak].every(v=>num(v)!==null)&&rec.score>=MIN_SCORE&&rec.top10<=23&&rec.bundlers<=2&&rec.insiders<=3&&rec.linked<=3)p+=50;
    return p;
  }
  queue.sort((a,b)=>ranking(b)-ranking(a)||((riskMap.get(a.contract)?.checked_at||"").localeCompare(riskMap.get(b.contract)?.checked_at||""))||b.market.volume-a.market.volume);
  let scanned=0;
- await Promise.all(queue.slice(0,allowance).map(async c=>{
+ const chosen:any[]=[];const bandCandidate=queue.find(c=>c.market.mc>=10000&&c.market.mc<=25000);if(bandCandidate&&allowance>0)chosen.push(bandCandidate);for(const q of queue){if(chosen.length>=allowance)break;if(!chosen.includes(q))chosen.push(q);}
+ await Promise.all(chosen.map(async c=>{
    const checked_at=new Date().toISOString();let data:any={error:"Scan unavailable"};
    try{
      const [a,l]=await Promise.all([fetchJSON(API+"/api/analyze?ca="+c.contract,38000),fetchJSON(API+"/api/launch-status?ca="+c.contract,24000).catch(()=>null)]);
@@ -183,8 +206,8 @@ async function run(previous:any){
    const r=riskMap.get(c.contract)?.data;
    const prior=previousByCa.get(c.contract)?.launch;
    const l=c.launch??prior??r?.launch;
-   return r?.score>=83 && l?.status!=="migrated" && (!l||date(l.at)===null||Date.now()-date(l.at)!>120000);
- }).sort((a,b)=>Number((previousByCa.get(b.contract)?.launch??riskMap.get(b.contract)?.data?.launch)?.status==="bonding")-Number((previousByCa.get(a.contract)?.launch??riskMap.get(a.contract)?.data?.launch)?.status==="bonding")).slice(0,3);
+   return r?.score>=MIN_SCORE && l?.status!=="migrated" && (!l||date(l.at)===null||Date.now()-date(l.at)!>120000);
+ }).sort((a,b)=>Number((previousByCa.get(b.contract)?.launch??riskMap.get(b.contract)?.data?.launch)?.status==="bonding")-Number((previousByCa.get(a.contract)?.launch??riskMap.get(a.contract)?.data?.launch)?.status==="bonding")).slice(0,5);
  await Promise.all(launchCandidates.map(async c=>{try{const l=validLaunch(await fetchJSON(API+"/api/launch-status?ca="+c.contract,15000),c.contract);if(l)c.launch=l;}catch{}}));
  const rows=eligible.map(c=>{
    const rec=riskMap.get(c.contract), risk=rec?.data||{};
@@ -197,7 +220,36 @@ async function run(previous:any){
    const drop=peak!==null?Math.max(0,100*(1-c.market.mc/peak)):null;
    return {contract:c.contract,name:c.name||c.symbol||c.contract.slice(0,6),symbol:c.symbol||"",image_url:c.image_url||null,sources:c.sources,dex:c.dex||null,created_at:risk.created_at??c.created_at??null,market_cap_usd:c.market.mc,liquidity_usd:c.market.liquidity,volume_24h_usd:c.market.volume,market_at:c.market.at,market_source:c.market.source,launch:l,score:fresh?pct(risk.score):null,top10:fresh?pct(risk.top10):null,bundlers:fresh?pct(risk.bundlers):null,insiders:fresh?pct(risk.insiders):null,linked:fresh?pct(risk.linked):null,ath_drop:drop,observed_peak:peak,risk_at:fresh?risk.checked_at:null,ath_source:fresh?risk.ath_source:null};
  }).sort((a,b)=>(b.score??-1)-(a.score??-1)||b.volume_24h_usd-a.volume_24h_usd);
- return {items:rows,sources,candidates:total,market_checked:candidates.length,market_ready:eligible.length,scanned,scans_last_hour:startedHour+Math.min(allowance,queue.length),updated_at:new Date().toISOString(),interval_seconds:120,risk_valid_minutes:60};
+ // Record every seen $10k–$25k coin, including unscanned market-only candidates.
+ // Continue sampling recent cohorts even after they leave the discovery MC range.
+ let learning:any={status:"collecting",samples:0,observed_today:0,review_time:"23:00 Europe/Bratislava"};
+ let model:any=null;
+ try{
+   const byCa=new Map<string,any>();
+   const rowMap=new Map(rows.map(r=>[r.contract,r]));
+   for(const c of candidates){if(num(c.market?.mc)!==null&&date(c.market.at)!==null&&Date.now()-date(c.market.at)!<=180000){
+      const r=rowMap.get(c.contract);byCa.set(c.contract,{contract:c.contract,sample_at:c.market.at,mc:c.market.mc,source:c.market.source,features:r?featureVector(r):null});
+   }}
+   const tracked=await query("ri_sd_observations",q=>q.select("contract,cohort_day,last_at,entry_at,horizon_at").gte("cohort_day",sinceDay).order("last_at",{ascending:false}).limit(800));
+   const unique=[...new Set(tracked.filter(x=>!byCa.has(x.contract)).map(x=>x.contract))];
+   const due=[...new Set(tracked.filter(x=>!byCa.has(x.contract)&&x.entry_at&&!x.horizon_at&&now-Date.parse(x.entry_at)>=24*3600e3&&now-Date.parse(x.entry_at)<=26*3600e3).map(x=>x.contract))];
+   const rotatingTrack=rotating(unique,60);
+   const monitor=[...new Set([...due,...rotatingTrack])].slice(0,60);
+   for(let i=0;i<monitor.length;i+=30){const batch=monitor.slice(i,i+30);try{
+     const pairs=await fetchJSON(DEX+"/tokens/v1/solana/"+batch.join(","),9000);const best=new Map<string,any>();
+     for(const p of (Array.isArray(pairs)?pairs:[])){const ca=p.baseToken?.address;if(p.chainId!=="solana"||!batch.includes(ca)||num(p.marketCap)===null)continue;const old=best.get(ca);if(!old||(num(p.liquidity?.usd)??0)>(num(old.liquidity?.usd)??0))best.set(ca,p);}
+     const at=new Date().toISOString();for(const [ca,p] of best)byCa.set(ca,{contract:ca,sample_at:at,mc:num(p.marketCap),source:"DEX Screener cohort tracking",features:null});
+   }catch{}}
+   const {error:recError}=await db.rpc("ri_sd_record_market",{p_rows:[...byCa.values()]});if(recError)throw Error(recError.message);
+   const [daily,learned]=await Promise.all([db.rpc("ri_sd_daily_summary",{p_day:day}),db.from("ri_sd_learning_state").select("model,summary,updated_at,last_review_day").eq("id",true).single()]);
+   if(learned.data){model=learned.data.model;learning={...learning,...learned.data.summary,status:model?.status||"collecting",samples:model?.samples||0,last_review_day:learned.data.last_review_day,updated_at:learned.data.updated_at};}
+   if(daily.data){learning.observed_today=daily.data.observed||0;learning.features_today=daily.data.features_ready||0;}
+ }catch(e){learning.status="tracking_delayed";console.error("Discovery learning collection",str((e as Error).message,200));}
+ const completeRows=rows.filter(complete);
+ const published=completeRows.filter(r=>r.score>=MIN_SCORE).map(r=>({...r,learning_rank:learningRank(r,model)}));
+ // Validated learning can adjust ordering only; it cannot change risk values, eligibility or thresholds.
+ published.sort((a,b)=>(b.learning_rank??-1)-(a.learning_rank??-1)||(b.score??-1)-(a.score??-1)||b.volume_24h_usd-a.volume_24h_usd);
+ return {items:published,sources,candidates:total,market_checked:candidates.length,market_ready:eligible.length,verified_ready:published.length,pending_count:Math.max(0,eligible.length-completeRows.length),scanned,scans_last_hour:startedHour+chosen.length,scan_limit_hour:HOURLY_SCAN_LIMIT,learning,updated_at:new Date().toISOString(),interval_seconds:120,risk_valid_minutes:60};
 }
 Deno.serve(async req=>{
  if(req.method!=="POST")return json({error:"Method not allowed"},405);

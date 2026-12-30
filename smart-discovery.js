@@ -3,7 +3,7 @@
 if(window.RI_DISCOVERY)return;
 const CA=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const PAGE=15, MARKET_MAX_AGE=5*60e3, RISK_MAX_AGE=60*60e3;
-const defaults={minMC:"12000",maxMC:"",minAge:"",maxAge:"7",minLiquidity:"5000",minVolume:"5000",launch:"all",maxDrop:"40"};
+const defaults={minMC:"10000",maxMC:"",minAge:"",maxAge:"7",minLiquidity:"2000",minVolume:"2000",launch:"all",maxDrop:"40"};
 let filters={...defaults},page=1,queue=false,allowed=false,admin=false,accessLoading=false,accessVersion=0,accessAt=0,loadedAt=0,snapshot=null,panel=null,request=null,userId=null;
 const el=(tag,cls="",value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e;};
 const n=v=>v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
@@ -33,19 +33,22 @@ async function checkAccess(force=false){
 }
 function active(){return allowed&&panel?.isConnected&&location.hash==="#trending"&&!document.hidden&&!document.getElementById("trendingRoot")?.classList.contains("ri-showing-smart-money");}
 function limits(){
- return {minMC:Math.max(12000,inputValue("minMC",12000)),maxMC:inputValue("maxMC",Infinity),minAge:inputValue("minAge",0),maxAge:inputValue("maxAge",Infinity),minLiquidity:Math.max(1000,inputValue("minLiquidity",1000)),minVolume:Math.max(1000,inputValue("minVolume",1000)),drop:Math.min(50,Math.max(30,inputValue("maxDrop",40)))};
+ return {minMC:Math.max(10000,inputValue("minMC",10000)),maxMC:inputValue("maxMC",Infinity),minAge:inputValue("minAge",0),maxAge:inputValue("maxAge",Infinity),minLiquidity:Math.max(1000,inputValue("minLiquidity",1000)),minVolume:Math.max(1000,inputValue("minVolume",1000)),drop:Math.min(50,Math.max(30,inputValue("maxDrop",40)))};
 }
 function marketPass(row,l,ignoreAge=false){
  if(!CA.test(row.contract||"")||!fresh(row.market_at,MARKET_MAX_AGE))return false;
  const mc=n(row.market_cap_usd), liq=n(row.liquidity_usd), vol=n(row.volume_24h_usd), a=age(row.created_at);
  return mc!==null&&mc>=l.minMC&&mc<=l.maxMC&&liq!==null&&liq>=l.minLiquidity&&vol!==null&&vol>=l.minVolume&&(ignoreAge&&a===null||a!==null&&a>=l.minAge&&a<=l.maxAge||a===null&&l.minAge===0&&l.maxAge===Infinity)&& (filters.launch==="all"||row.launch?.status===filters.launch);
 }
+function fullyChecked(r){
+ return CA.test(r.contract||"")&&fresh(r.market_at,MARKET_MAX_AGE)&&fresh(r.risk_at,RISK_MAX_AGE)&&age(r.created_at)!==null&&n(r.market_cap_usd)!==null&&r.market_cap_usd>=10000&&n(r.score)!==null&&r.score>=80&&["top10","bundlers","insiders","linked","ath_drop","liquidity_usd","volume_24h_usd"].every(k=>n(r[k])!==null)&&["bonding","migrated","migration_pending"].includes(r.launch?.status)&&(r.launch.status!=="bonding"||n(r.launch.progress)!==null);
+}
 function riskState(r,l){
  const keys=["score","top10","bundlers","insiders","linked","ath_drop"];
  if(!fresh(r.risk_at,RISK_MAX_AGE))return "Pending";
- if((n(r.score)!==null&&r.score<83)||(n(r.top10)!==null&&r.top10>23)||(n(r.bundlers)!==null&&r.bundlers>2)||(n(r.insiders)!==null&&r.insiders>3)||(n(r.linked)!==null&&r.linked>3)||(n(r.ath_drop)!==null&&r.ath_drop>l.drop))return "Outside limits";
+ if((n(r.score)!==null&&r.score<80)||(n(r.top10)!==null&&r.top10>23)||(n(r.bundlers)!==null&&r.bundlers>2)||(n(r.insiders)!==null&&r.insiders>3)||(n(r.linked)!==null&&r.linked>3)||(n(r.ath_drop)!==null&&r.ath_drop>l.drop))return "Outside limits";
  if(keys.some(k=>n(r[k])===null))return "Pending";
- return r.score>=83&&r.top10<=23&&r.bundlers<=2&&r.insiders<=3&&r.linked<=3&&r.ath_drop<=l.drop?"Match":"Outside limits";
+ return r.score>=80&&r.top10<=23&&r.bundlers<=2&&r.insiders<=3&&r.linked<=3&&r.ath_drop<=l.drop?"Match":"Outside limits";
 }
 function field(key,label,type="number",options={}){
  const wrap=el("label","sd-field");wrap.append(el("span","",label));
@@ -61,15 +64,16 @@ function mount(parent){
  const hero=el("div","sd-hero"), beam=el("div","sd-radar");beam.setAttribute("aria-hidden","true");beam.append(el("i","sd-radar-dot sd-dot1"),el("i","sd-radar-dot sd-dot2"),el("i","sd-radar-dot sd-dot3"));
  const copy=el("div","sd-hero-copy"), badge=el("span","sd-premium","♛ PREMIUM");copy.append(badge,el("h2","sd-title","Smart Discovery"),el("p","sd-description","Find Solana tokens that meet your market and risk criteria."));
  const live=el("div","sd-live");live.append(el("span","sd-live-dot"),el("span","","2-min refresh"));hero.append(copy,live,beam);panel.append(hero);
- const summary=el("div","sd-stats");for(const [k,l] of [["candidates","Candidates discovered"],["market_ready","Market data ready"],["matches","Matches your filters"]]){const card=el("div","sd-stat");card.append(el("span","",l));const v=el("strong","","—");v.dataset.sdStat=k;card.append(v);summary.append(card);}panel.append(summary);
+ const summary=el("div","sd-stats");for(const [k,l] of [["candidates","Candidates discovered"],["verified_ready","Fully checked"],["matches","Matches your filters"]]){const card=el("div","sd-stat");card.append(el("span","",l));const v=el("strong","","—");v.dataset.sdStat=k;card.append(v);summary.append(card);}panel.append(summary);
  const form=el("div","sd-filters"), head=el("div","sd-filter-head"), heading=el("h3","","Your filters"),reset=el("button","sd-text-button","Reset filters");reset.type="button";reset.onclick=()=>{filters={...defaults};page=1;for(const f of panel.querySelectorAll("[data-sd-field]"))f.value=filters[f.dataset.sdField];paint();};head.append(heading,reset);form.append(head);
- const grid=el("div","sd-filter-grid");grid.append(field("minMC","Min MC ($)","number",{min:12000,step:1000}),field("maxMC","Max MC ($)","number",{min:12000,step:1000,placeholder:"Any"}),field("minAge","Min age (days)","number",{step:0.1,placeholder:"Any"}),field("maxAge","Max age (days)","number",{step:0.1,placeholder:"Any"}),field("minLiquidity","Min liquidity ($)","number",{min:1000,step:1000}),field("minVolume","Min volume 24h ($)","number",{min:1000,step:1000}),field("launch","Launch status","select",{values:[["all","All"],["bonding","Bonding"],["migrated","Migrated"],["migration_pending","Migration pending"]]}),field("maxDrop","Max ATH drop (%)","number",{min:30,max:50}));form.append(grid);
- const rules=el("div","sd-rules");for(const v of ["Score ≥ 83","Bundlers ≤ 2%","Insiders ≤ 3%","Linked ≤ 3%","Top 10 ≤ 23%"])rules.append(el("span","sd-rule",v));form.append(rules);panel.append(form);
+ const grid=el("div","sd-filter-grid");grid.append(field("minMC","Min MC ($)","number",{min:10000,step:1000}),field("maxMC","Max MC ($)","number",{min:10000,step:1000,placeholder:"Any"}),field("minAge","Min age (days)","number",{step:0.1,placeholder:"Any"}),field("maxAge","Max age (days)","number",{step:0.1,placeholder:"Any"}),field("minLiquidity","Min liquidity ($)","number",{min:1000,step:1000}),field("minVolume","Min volume 24h ($)","number",{min:1000,step:1000}),field("launch","Launch status","select",{values:[["all","All"],["bonding","Bonding"],["migrated","Migrated"],["migration_pending","Migration pending"]]}),field("maxDrop","Max ATH drop (%)","number",{min:30,max:50}));form.append(grid);
+ const rules=el("div","sd-rules");for(const v of ["Score ≥ 80","Bundlers ≤ 2%","Insiders ≤ 3%","Linked ≤ 3%","Top 10 ≤ 23%"])rules.append(el("span","sd-rule",v));form.append(rules);panel.append(form);
  const toolbar=el("div","sd-toolbar");const status=el("p","sd-status","Loading cached results…");status.dataset.sdStatus="true";toolbar.append(status);
- if(admin){const btn=el("button","sd-text-button","Screening queue");btn.type="button";btn.dataset.sdQueue="true";btn.onclick=()=>{queue=!queue;page=1;paint();};toolbar.append(btn);}
+ if(admin){const btn=el("button","sd-text-button","Verified candidates");btn.type="button";btn.dataset.sdQueue="true";btn.onclick=()=>{queue=!queue;page=1;paint();};toolbar.append(btn);}
  const refresh=el("button","sd-refresh","↻ Refresh list");refresh.type="button";refresh.onclick=()=>void load(true);toolbar.append(refresh);panel.append(toolbar);
+ if(admin){const learn=el("p","sd-learning","Learning · collecting observations");learn.dataset.sdLearning="true";panel.append(learn);}
  const out=el("div","sd-results");out.dataset.sdResults="true";panel.append(out);
- const source=el("details","sd-sources");source.append(el("summary","","Data sources & coverage"));const sourceList=el("div","sd-source-list");sourceList.dataset.sdSources="true";source.append(sourceList,el("p","","Market data is cached; risk checks are sampled separately. ATH is based on available recorded history. Missing data does not pass screening."));panel.append(source);
+ const source=el("details","sd-sources");source.append(el("summary","","Data sources & coverage"));const sourceList=el("div","sd-source-list");sourceList.dataset.sdSources="true";source.append(sourceList,el("p","","Market data is refreshed every 2 minutes. Only complete, recent risk checks are displayed. ATH uses available recorded history. Missing data never passes screening."));panel.append(source);
  panel.append(el("p","sd-disclaimer","A match means the observed data meets your filters, not that the token is safe or a recommended investment. Verify before trading."));
  parent.append(panel);paint();void load(false);
 }
@@ -79,16 +83,17 @@ function paint(){
  if(!out||!status)return;
  const setStat=(k,v)=>{const e=panel.querySelector('[data-sd-stat="'+k+'"]');if(e)e.textContent=v===null||v===undefined?"—":Number(v).toLocaleString("en-US");};
  if(!snapshot){out.replaceChildren(el("div","sd-empty","Waiting for the first cached results."));return;}
- const l=limits(),items=Array.isArray(snapshot.items)?snapshot.items:[],filtered=items.filter(r=>marketPass(r,l)),matches=filtered.filter(r=>riskState(r,l)==="Match");
- const queueRows=items.filter(r=>marketPass(r,l,true));
+ const l=limits(),items=Array.isArray(snapshot.items)?snapshot.items:[],filtered=items.filter(r=>fullyChecked(r)&&marketPass(r,l)),matches=filtered.filter(r=>riskState(r,l)==="Match");
+ const queueRows=filtered;
  let rows=queue&&admin?queueRows:matches;
- setStat("candidates",snapshot.candidates);setStat("market_ready",snapshot.market_ready);setStat("matches",matches.length);
- const dt=timestamp(snapshot.updated_at);status.textContent=dt===null?"Awaiting update":(fresh(snapshot.updated_at,MARKET_MAX_AGE)?"Updated ":"Stale · last refresh ")+new Date(dt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})+" · "+filtered.length+" market matches";
- const q=panel.querySelector("[data-sd-queue]");if(q){q.textContent=queue?"Show filter matches":"Screening queue";q.setAttribute("aria-pressed",String(queue));}
+ setStat("candidates",snapshot.candidates);setStat("verified_ready",snapshot.verified_ready??items.filter(fullyChecked).length);setStat("matches",matches.length);
+ const dt=timestamp(snapshot.updated_at);status.textContent=dt===null?"Awaiting update":(fresh(snapshot.updated_at,MARKET_MAX_AGE)?"Updated ":"Stale · last refresh ")+new Date(dt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})+" · "+filtered.length+" fully checked"+(admin&&n(snapshot.pending_count)!==null?" · "+snapshot.pending_count+" verifying in background":"");
+ const q=panel.querySelector("[data-sd-queue]");if(q){q.textContent=queue?"Show filter matches":"Verified candidates";q.setAttribute("aria-pressed",String(queue));}
+ const learn=panel.querySelector("[data-sd-learning]");if(learn){const x=snapshot.learning||{};learn.textContent="Learning · "+(x.status==="active"?"Validated ranking active":"Collecting / validating data")+" · "+(n(x.observed_today)??0)+" tokens tracked for next review · 23:00 Bratislava"+(x.last_review_day?" · Last review "+x.last_review_day:"");}
  if(sources){sources.replaceChildren();for(const s of snapshot.sources??[]){const e=el("span","sd-source");e.append(el("span",s.ok?"sd-source-ok":"sd-source-off",s.ok?"●":"○"),el("span","",s.name),el("b","",s.ok?s.count:"Unavailable"));sources.append(e);}}
  out.replaceChildren();
  if(l.maxMC<l.minMC||l.maxAge<l.minAge){out.append(el("div","sd-empty","Maximum must be greater than or equal to minimum."));return;}
- if(!rows.length){out.append(el("div","sd-empty",fresh(snapshot.updated_at,MARKET_MAX_AGE)?"No verified matches yet. Try adjusting market filters or check again after more scans.":"Market data is stale. Waiting for the next refresh."));return;}
+ if(!rows.length){out.append(el("div","sd-empty",fresh(snapshot.updated_at,MARKET_MAX_AGE)?"No fully verified matches yet. New candidates are being checked in the background.":"Market data is stale. Waiting for the next refresh."));return;}
  const pages=Math.max(1,Math.ceil(rows.length/PAGE));page=Math.min(page,pages);
  const tableWrap=el("div","sd-table-wrap"),table=el("table","sd-table"),thead=el("thead"),tr=el("tr");
  for(const h of ["Token","MC","Liquidity","24h volume","Age","Launch","Score","ATH ↓","Bundle","Insider / linked","Top 10",""])tr.append(el("th","",h));thead.append(tr);table.append(thead);
@@ -99,8 +104,8 @@ function paint(){
  const name=el("div","sd-name");name.append(el("strong","",r.name||r.symbol),el("small","",r.symbol||r.contract.slice(0,6)+"…"));identity.append(img,name);token.append(identity);
  if(queue&&admin)token.append(el("small","sd-queue-state",riskState(r,l)));row.append(token);
  for(const v of [money(r.market_cap_usd),money(r.liquidity_usd),money(r.volume_24h_usd),ageText(age(r.created_at))]){const cell=el("td","",v);cell.title=(r.market_source||"Market")+" · "+new Date(r.market_at).toLocaleTimeString();row.append(cell);}
- const launch=el("td"),state=r.launch?.status,label=state==="migrated"?"Migrated":state==="bonding"?"Bonding "+percent(r.launch.progress):state==="migration_pending"?"Pending":"Unknown";launch.append(el("span","sd-launch "+(state==="migrated"?"sd-migrated":""),label));row.append(launch);
- const score=el("td");score.append(el("span","sd-score "+(n(r.score)!==null&&r.score>=83?"sd-score-good":""),n(r.score)===null?"—":r.score+"/100"));row.append(score);
+ const launch=el("td"),state=r.launch?.status,label=state==="migrated"?"Migrated":state==="bonding"?"Bonding "+percent(r.launch.progress):state==="migration_pending"?"Migration pending":"Unknown";launch.append(el("span","sd-launch "+(state==="migrated"?"sd-migrated":""),label));row.append(launch);
+ const score=el("td");score.append(el("span","sd-score "+(n(r.score)!==null&&r.score>=80?"sd-score-good":""),n(r.score)===null?"—":r.score+"/100"));row.append(score);
  for(const v of [percent(r.ath_drop),percent(r.bundlers),percent(r.insiders)+" / "+percent(r.linked),percent(r.top10)]){const cell=el("td","",v);if(timestamp(r.risk_at)!==null)cell.title="Risk check · "+new Date(r.risk_at).toLocaleTimeString();row.append(cell);}
  const action=el("td"),link=el("a","sd-analyze","Analyze ↗");link.href="/?ca="+encodeURIComponent(r.contract)+"#scanner";link.addEventListener("click",event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||typeof window.analyzeToken!=="function")return;event.preventDefault();const input=document.getElementById("contractInput");if(input)input.value=r.contract;location.hash="scanner";setTimeout(()=>window.analyzeToken(r.contract),0);});action.append(link);row.append(action);body.append(row);
  }
