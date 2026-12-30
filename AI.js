@@ -359,11 +359,11 @@ mask.innerHTML = `
   class="rii-panel"
   role="dialog"
   aria-modal="true"
-  aria-label="RugInspect Intelligence"
+  aria-label="RII Live Agent"
 >
   <header class="rii-head">
     <div class="rii-brand">
-      <span class="rii-mark">${icon} RII</span>
+      <span class="rii-mark">${icon} RII Live Agent</span>
       <small>RUGINSPECT INTELLIGENCE</small>
     </div>
 
@@ -409,7 +409,7 @@ mask.innerHTML = `
         <textarea
           maxlength="3000"
           aria-label="Your question"
-          placeholder="Ask RII about this token…"
+          placeholder="Enter a Solana CA, website URL, X profile or question…"
         ></textarea>
 
         <div class="rii-compose-foot">
@@ -430,8 +430,7 @@ mask.innerHTML = `
         </div>
 
         <p class="rii-note">
-          Data can be incomplete.
-          RII does not guarantee a token’s safety.
+          Read-only checks · Risk signals, not guarantees.
         </p>
       </form>
     </div>
@@ -887,7 +886,7 @@ riiAnswerStyle.textContent = `
   margin: 18px 0 8px;
   font-size: 14px;
   font-weight: 750;
-  color: #34e9b8;
+  color: #e8bc83;
 }
 
 .rii-answer h4:first-child {
@@ -915,32 +914,184 @@ riiAnswerStyle.textContent = `
 }
 `;
 
+riiAnswerStyle.textContent += `
+.rii-ui { --ri-line:#4a3c2c; --ri-a:#e7bc81; color:#efe9df; }
+.rii-ui .rii-panel {background:#171719;border-color:#554433}
+.rii-ui .rii-head {background:linear-gradient(120deg,#29251f,#181719 66%);gap:10px}
+.rii-ui .rii-brand small,.rii-ui .rii-context,.rii-ui .rii-note,.rii-ui .rii-quota {color:#b6ab9a}
+.rii-ui .rii-context {background:#22201e;border-color:#4b4033;line-height:1.45}
+.rii-ui .rii-orb {color:#eac48e;background:#2c231a;border-color:#886747;box-shadow:0 0 34px #e8ad5222}
+.rii-ui .rii-empty {margin:30px auto;max-width:510px}
+.rii-ui .rii-empty h2 {font-size:clamp(21px,3vw,26px);letter-spacing:-.03em}
+.rii-ui .rii-empty p {color:#b6ab9a;margin:8px 0}
+.rii-ui .rii-suggestions {margin-top:20px;gap:8px}
+.rii-ui .rii-suggestions button,.rii-ui .rii-btn {background:#252323;border-color:#4d4134;color:#e8dfd1}
+.rii-ui .rii-suggestions button {padding:12px 14px;transition:border-color .15s,background .15s}
+.rii-ui .rii-suggestions button:hover {border-color:#9c794f;background:#33291f}
+.rii-ui .rii-btn.rii-primary {background:linear-gradient(125deg,#f3d09c,#d4a466)!important;color:#211912!important}
+.rii-ui .rii-history,.rii-ui .rii-compose {background:#1b1b1c}
+.rii-ui .rii-message {background:#202022;border-color:#464036;line-height:1.55;padding:14px 16px}
+.rii-ui .rii-message.rii-user {background:#30281f;border-color:#655039}
+.rii-ui .rii-message small {color:#cdb48f;font-size:10px}
+.rii-ui .rii-answer p {margin:0 0 9px}
+.rii-ui .rii-answer h4 {margin:12px 0 5px;color:#edc58b}
+.rii-ui .rii-answer ul,.rii-ui .rii-answer ol {margin:5px 0 10px;padding-left:18px}
+.rii-ui .rii-answer li {margin:4px 0;padding-left:1px}
+.rii-ui .rii-answer strong {color:#f5eee4}
+.rii-ui .rii-compose textarea {background:#151517;border-color:#5b4b37;color:#f5eee4}
+.rii-ui textarea:focus-visible,.rii-ui button:focus-visible,.rii-ui summary:focus-visible,.rii-ui a:focus-visible {outline:2px solid #e6b778;outline-offset:3px}
+.rii-ui .rii-evidence {border-top:1px solid #4a4034;margin-top:12px;padding-top:10px;white-space:normal}
+.rii-ui .rii-checks {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;margin:0 0 10px}
+.rii-ui .rii-check {min-width:0;background:#19191b;border:1px solid #494034;border-radius:10px;padding:8px 10px}
+.rii-ui .rii-check-title {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;color:#e9dfd0;font-weight:650}
+.rii-ui .rii-state {font-size:9px;white-space:nowrap;letter-spacing:.03em;text-transform:uppercase;font-weight:800;border-radius:5px;padding:2px 6px;background:#423b31;color:#f0ca93}
+.rii-ui .rii-state[data-state=verified] {color:#8ce4b4;background:#203d30}
+.rii-ui .rii-state[data-state=unverified],.rii-ui .rii-state[data-state=unavailable] {color:#d5c7b5;background:#393536}
+.rii-ui .rii-check-detail {font-size:11px;color:#c3b9ab;line-height:1.45;margin:5px 0 0}
+.rii-ui .rii-evidence details {font-size:12px;color:#cdbb9e}
+.rii-ui .rii-evidence summary {font-weight:650;color:#d9bd94;cursor:pointer;padding:7px 0}
+.rii-ui .rii-source-row {padding:8px 0;border-top:1px solid #3c352e;color:#b9aea0}
+.rii-ui .rii-source-row strong {color:#e3d8c6}
+.rii-ui .rii-source-row small {display:inline;margin:0;font:inherit;color:#b9aea0;letter-spacing:0}
+.rii-ui .rii-source-links {display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:4px}
+.rii-ui .rii-source-links a,.rii-ui .rii-answer a,.rii-ui .rii-check a {color:#e9bd82;text-decoration:underline;text-underline-offset:2px}
+.rii-ui .rii-pending {display:flex;gap:10px;align-items:center;color:#d9bd94}
+.rii-ui .rii-pending:before {content:"";flex:0 0 14px;width:14px;height:14px;border:2px solid #665139;border-top-color:#edc58b;border-radius:50%;animation:rii-spin .9s linear infinite}
+@keyframes rii-spin {to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce) {.rii-ui .rii-pending:before {animation:none}}
+@media(max-width:650px) {
+  .rii-ui .rii-head {padding:12px 12px;gap:8px}
+  .rii-ui .rii-brand {font-size:14px}
+  .rii-ui .rii-brand small {font-size:9px;margin-left:0}
+  .rii-ui .rii-head .rii-btn {padding:8px}
+  .rii-ui .rii-panel,.rii-ui.rii-full .rii-panel {top:max(8px,env(safe-area-inset-top));bottom:max(8px,env(safe-area-inset-bottom))}
+  .rii-ui .rii-log {padding:12px}
+  .rii-ui .rii-message {padding:12px;margin-bottom:12px}
+  .rii-ui .rii-message.rii-user {margin-left:20px}
+  .rii-ui .rii-body {position:relative}
+  .rii-ui .rii-panel.rii-history-open .rii-history {position:absolute;inset:0 auto 0 0;width:min(245px,80%);z-index:2;box-shadow:12px 0 40px #000b}
+  .rii-ui .rii-compose {padding:8px 12px 12px}
+  .rii-ui .rii-compose textarea {height:68px;font-size:16px}
+}
+`;
 document.head.append(riiAnswerStyle);
 
+function riiSafeUrl(raw) {
+  if(typeof raw !== "string" || raw.length > 1500) return null;
+  try {
+    const url = new URL(raw);
+    if(url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443") ||
+       !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/i.test(url.hostname) ||
+       /(?:^|\.)(localhost|local|internal|test|invalid)$/i.test(url.hostname)) return null;
+    return url.href;
+  } catch { return null; }
+}
+
+function riiLink(title, raw) {
+  const url = riiSafeUrl(raw);
+  if (!url) return null;
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.textContent = String(title || new URL(url).hostname).slice(0,120);
+  return a;
+}
+
 function riiInline(target, text) {
-  const pattern = /\*\*([^*\n]+)\*\*/g;
-
+  const pattern = /\*\*([^*\n]+)\*\*|\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g;
   let cursor = 0;
-
   for (const match of text.matchAll(pattern)) {
-    target.append(
-      document.createTextNode(
-        text.slice(cursor, match.index)
-      )
-    );
-
-    const strong = document.createElement("strong");
-
-    strong.textContent = match[1];
-
-    target.append(strong);
-
+    target.append(document.createTextNode(text.slice(cursor, match.index)));
+    if (match[1]) {
+      const strong = document.createElement("strong");
+      strong.textContent = match[1];
+      target.append(strong);
+    } else {
+      target.append(riiLink(match[2], match[3]) || document.createTextNode(match[2]));
+    }
     cursor = match.index + match[0].length;
   }
+  target.append(document.createTextNode(text.slice(cursor)));
+}
 
-  target.append(
-    document.createTextNode(text.slice(cursor))
-  );
+const riiToolNames = {
+  analysis:"Token risk scan",market:"Market data",project_verification:"Project verification",
+  verify_public_site:"Public website test",x:"X activity",x_profile:"X profile",
+  search_public_web:"Public web search",social_trends:"Social trends",rug_memory:"Rug Memory",
+  kol_holdings:"KOL holdings",binance_top10:"Top holders",bundlers:"Bundler wallets",
+  early_buyers:"Early buyers",volume:"Volume X-Ray",exit:"Exit analysis",lab:"Exit Lab",
+  smart_money:"Smart Money",launch:"Launch status",dev_activity:"Developer activity",
+  wallet_transactions:"Wallet transactions",features:"Platform features",ruginspect_x:"Official X accounts"
+};
+
+function riiWhen(raw) {
+  if(raw == null || raw === "") return "";
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(undefined,{dateStyle:"short",timeStyle:"short"});
+}
+
+function riiEvidence(sources) {
+  const valid = Array.isArray(sources) ? sources.filter(s=>s && typeof s==="object").slice(0,24) : [];
+  if(!valid.length) return null;
+  const wrap = document.createElement("div");
+  wrap.className = "rii-evidence";
+  const checks = document.createElement("div");
+  checks.className = "rii-checks";
+  const states = {"verified":"Verified","partial":"Partial","unverified":"Unverified","unavailable":"Unavailable"};
+  for(const src of valid) {
+    for(const check of (Array.isArray(src.checks) ? src.checks.slice(0,4) : [])) {
+      if(!check || typeof check.label!=="string" || !states[check.status]) continue;
+      const card = document.createElement("div");
+      card.className = "rii-check";
+      const head = document.createElement("div");
+      head.className = "rii-check-title";
+      const title = document.createElement("span");
+      title.textContent = check.label.slice(0,70);
+      const badge = document.createElement("span");
+      badge.className = "rii-state";
+      badge.dataset.state = check.status;
+      badge.textContent = states[check.status];
+      head.append(title,badge);
+      const detail = document.createElement("p");
+      detail.className = "rii-check-detail";
+      detail.textContent = String(check.detail || "").slice(0,450);
+      card.append(head,detail);
+      const link = riiLink("Evidence ↗",check.url);
+      if(link) {link.className = "rii-check-detail";card.append(link);}
+      checks.append(card);
+    }
+  }
+  if(checks.childElementCount) wrap.append(checks);
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  const failed = valid.filter(s=>s.status==="unavailable").length;
+  summary.textContent = `Sources & checks · ${valid.length}${failed ? " · "+failed+" unavailable" : ""}`;
+  details.append(summary);
+  for(const src of valid) {
+    const row = document.createElement("div");
+    row.className = "rii-source-row";
+    const title = document.createElement("strong");
+    title.textContent = riiToolNames[src.tool] || String(src.tool||"Data source").replaceAll("_"," ").slice(0,75);
+    row.append(title);
+    if(src.status==="unavailable") row.append(document.createTextNode(" · Unavailable"));
+    const checked = riiWhen(src.retrieved_at);
+    const measured = riiWhen(src.data_time);
+    const stamp = document.createElement("small");
+    stamp.textContent = (checked ? " · Retrieved "+checked : "") + (measured && measured!==checked ? " · Data "+measured : "");
+    row.append(stamp);
+    const links = document.createElement("div");
+    links.className = "rii-source-links";
+    for(const item of (Array.isArray(src.links)?src.links.slice(0,8):[])) {
+      if (!item) continue;
+      const link = riiLink(item.title,item.url);
+      if(link) links.append(link);
+    }
+    if(links.childElementCount) row.append(links);
+    details.append(row);
+  }
+  wrap.append(details);
+  return wrap;
 }
 
 function riiAnswer(target, text) {
@@ -1026,7 +1177,7 @@ function riiAnswer(target, text) {
   flush();
 }
 
-function bubble(role, text) {
+function bubble(role, text, sources) {
   const message = document.createElement("div");
 
   message.className = "rii-message" + (
@@ -1035,7 +1186,7 @@ function bubble(role, text) {
 
   const label = document.createElement("small");
 
-  label.textContent = role === "user" ? "YOU" : "RII";
+  label.textContent = role === "user" ? "YOU" : "RII LIVE AGENT";
 
   const content = document.createElement("div");
 
@@ -1048,6 +1199,7 @@ function bubble(role, text) {
   }
 
   message.append(label, content);
+  if(role !== "user") { const evidence = riiEvidence(sources); if(evidence) message.append(evidence); }
 
   log.append(message);
 
@@ -1057,8 +1209,8 @@ function bubble(role, text) {
 function draw() {
   $(".rii-context", mask).textContent =
     selected.context
-      ? "Token context · " + selected.context
-      : "RugInspect knowledge · General chat";
+      ? "Token · " + selected.context
+      : "No token selected · CA, website or X profile";
 
   log.replaceChildren();
 
@@ -1069,26 +1221,23 @@ function draw() {
 
     welcome.innerHTML = `
       <div class="rii-orb rii-mark">${icon}</div>
-      <h2>Your token. A clearer picture.</h2>
-      <p>
-        Ask about risks, holders, liquidity
-        or any RugInspect feature.
-      </p>
+      <h2>Check the facts.</h2>
+      <p>Ask RII to verify a token, project or X profile.</p>
       <div class="rii-suggestions"></div>
     `;
 
 const suggestions = selected.context
   ? [
-      "What are the main risks of this token?",
-      "Check market cap and liquidity.",
-      "Explain the holder concentration.",
-      "Check X: is the team still posting and what are people saying?"
+      "Give me the key risks and current market data.",
+      "Verify the project website and public functions.",
+      "Check top holders, bundlers and linked wallets.",
+      "Check X activity and whether the CA matches."
     ]
   : [
-      "What can RugInspect analyze?",
-      "How does the risk score work?",
-      "What does Premium include?",
-      "I want to check a token's activity on X. What do you need?"
+      "Analyze a Solana token",
+      "Verify a project website (Premium)",
+      "Check a public X profile",
+      "Explain the RugInspect risk score"
     ];
 
     for (const text of suggestions) {
@@ -1099,8 +1248,11 @@ const suggestions = selected.context
       button.textContent = text;
 
       button.onclick = () => {
-        input.value = text;
+        input.value = text === "Analyze a Solana token" ? "Analyze this CA: " :
+          text === "Verify a project website (Premium)" ? "Test this public website: https://" :
+          text === "Check a public X profile" ? "Check this X profile: @" : text;
         input.focus();
+        input.setSelectionRange(input.value.length,input.value.length);
       };
 
       $(".rii-suggestions", welcome).append(button);
@@ -1293,8 +1445,9 @@ input.focus();
 
   const pending = document.createElement("div");
 
-  pending.className = "rii-message";
-  pending.textContent = "RII is checking the data…";
+  pending.className = "rii-message rii-pending";
+  pending.setAttribute("role","status");
+  pending.textContent = "Checking data and available evidence…";
 
   log.append(pending);
   log.scrollTop = log.scrollHeight;
