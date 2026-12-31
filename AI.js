@@ -1060,9 +1060,16 @@ function riiEvidence(sources, citations = []) {
   const checks = document.createElement("div");
   checks.className = "rii-checks";
   const states = {"verified":"Verified","partial":"Partial","unverified":"Unverified","unavailable":"Unavailable"};
+  const verifiedCAs = new Set(valid.map(src=>src.ca).filter(ca=>typeof ca==="string" && mint.test(ca)));
+  const multi = verifiedCAs.size>1;
+  const byCheck = new Map();
   for(const src of valid) {
     for(const check of (Array.isArray(src.checks) ? src.checks.slice(0,4) : [])) {
       if(!check || typeof check.label!=="string" || !states[check.status] || check.label==="Website claims") continue;
+      byCheck.set(String(src.ca||src.tool)+"|"+check.label,{src,check});
+    }
+  }
+  for(const {src,check} of byCheck.values()) {
       const card = document.createElement("div");
       card.className = "rii-check";
       const head = document.createElement("div");
@@ -1077,9 +1084,15 @@ function riiEvidence(sources, citations = []) {
       const detail = document.createElement("p");
       detail.className = "rii-check-detail";
       detail.textContent = String(check.detail || "").slice(0,450);
+      if(multi && verifiedCAs.has(src.ca)) {
+        const caLabel = document.createElement("div");
+        caLabel.className = "rii-check-detail";
+        caLabel.title = src.ca;
+        caLabel.textContent = "CA "+src.ca.slice(0,5)+"…"+src.ca.slice(-5);
+        card.append(caLabel);
+      }
       card.append(head,detail);
       checks.append(card);
-    }
   }
   if(checks.childElementCount) wrap.append(checks);
   const details = document.createElement("details");
@@ -1094,6 +1107,12 @@ function riiEvidence(sources, citations = []) {
     const title = document.createElement("strong");
     title.textContent = riiToolNames[src.tool] || String(src.tool||"Data source").replaceAll("_"," ").slice(0,75);
     row.append(title);
+    if(multi && verifiedCAs.has(src.ca)) {
+      const caLabel = document.createElement("small");
+      caLabel.title = src.ca;
+      caLabel.textContent = " · CA "+src.ca;
+      row.append(caLabel);
+    }
     if(src.status==="unavailable") row.append(document.createTextNode(" · Unavailable"));
     const checked = riiWhen(src.retrieved_at);
     const measured = riiWhen(src.data_time);
