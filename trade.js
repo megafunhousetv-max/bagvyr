@@ -97,9 +97,10 @@ holdingsPage: 0
   function ppEventText(event) {
     if (!event) return "";
     const parts = [];
-    if (Number.isFinite(event.mc_drop)) parts.push("MC −"+event.mc_drop+"%");
-    if (Number.isFinite(event.liquidity_drop)) parts.push("Liquidity −"+event.liquidity_drop+"%");
-    if (Number.isFinite(event.score_drop)) parts.push("Score −"+event.score_drop+" pts");
+    if (Number.isFinite(event.mc_change)) parts.push("MC "+(event.mc_change>=0?"+":"−")+Math.abs(event.mc_change)+"%");
+    else if (Number.isFinite(event.mc_drop)) parts.push("MC −"+event.mc_drop+"%");
+    if (event.risk_from==="lower" && ["elevated","higher"].includes(event.risk_to))
+      parts.push("Lower risk → "+(event.risk_to==="higher"?"Higher":"Elevated")+" risk");
     return parts.join(" · ");
   }
   function renderPortfolioProtection(root, review, tokens, incompleteBalance) {
@@ -114,18 +115,18 @@ holdingsPage: 0
     if (request.key && !request.busy && !document.hidden && location.hash === "#account" &&
         Date.now() - request.fetched > 45000) void ppRequest();
     const card = make("section","rt-card");
-    card.setAttribute("aria-label","Portfolio Protection");
+    card.setAttribute("aria-label","Portfolio Alerts");
     Object.assign(card.style,{margin:"14px 0",padding:"18px",borderColor:enabled?"#9f8050":"",background:"linear-gradient(120deg,rgba(203,159,94,.065),transparent 75%)"});
     const head=make("div","rt-heading");
     Object.assign(head.style,{marginBottom:"12px",gap:"10px",flexWrap:"wrap",alignItems:"center"});
     const title=make("div");
     const titleLine=make("div");
     Object.assign(titleLine.style,{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"});
-    titleLine.append(make("h3","","Portfolio Protection"),ppTag("PREMIUM","#e8bd80"));
+    titleLine.append(make("h3","","Portfolio Alerts"),ppTag("PREMIUM","#e8bd80"));
     title.append(titleLine);
     const description=make("p","rt-small",settings?.premium===false?"Unlock automatic portfolio alerts with Premium.":
       settings && !settings.telegram_linked?"Link your Premium Telegram bot to receive alerts.":
-      enabled?checked.length+" token"+(checked.length===1?"":"s")+" monitored · Telegram alerts":"Get Telegram alerts when market risk increases.");
+      enabled?checked.length+" token"+(checked.length===1?"":"s")+" monitored · Telegram alerts":"Get Telegram alerts for major market moves and risk changes.");
     description.style.margin="5px 0 0";
     title.append(description);
     head.append(title,ppTag(request.error?"UNAVAILABLE":!settings?"LOADING":enabled?"ALERTS ON":saved?"PAUSED":"ALERTS OFF",
@@ -142,19 +143,22 @@ holdingsPage: 0
     } else if (settings) {
       const controls=make("div");
       Object.assign(controls.style,{display:"flex",gap:"8px",flexWrap:"wrap",alignItems:"center"});
-      const toggle=button(request.busy?"Updating…":enabled||saved?"Turn off alerts":"Enable Telegram alerts",()=>ppRequest(!(enabled||saved),enabled||saved?null:selected),"rt-button "+(enabled||saved?"":"rt-primary"));
+      const toggle=button(request.busy?"Updating…":enabled||saved?"Turn off alerts":"Enable Portfolio Alerts",()=>ppRequest(!(enabled||saved),enabled||saved?null:selected),"rt-button "+(enabled||saved?"":"rt-primary"));
       toggle.disabled=request.busy||(!(enabled||saved)&&(!selected.length||incompleteBalance||!settings.wallet_verified));
       controls.append(toggle);
+      const telegram=make("a","rt-button","Manage in Telegram");
+      telegram.href="https://t.me/RugInspectPremium_bot";telegram.target="_blank";telegram.rel="noopener noreferrer";
+      controls.append(telegram);
       if (enabled && changed && !incompleteBalance && selected.length) {
         const refresh=button("Sync holdings",()=>ppRequest(true,selected),"rt-button");
         refresh.disabled=request.busy;controls.append(refresh);
       }
       card.append(controls);
-      const note=make("p","rt-small", "MC −10% · Liquidity −20% · Recent scanner score drops");
+      const note=make("p","rt-small", "MC ±25% · Lower risk → elevated / higher risk");
       note.style.margin="10px 0 2px"; card.append(note);
       const limit=make("p","rt-small",enabled?
-       "Background checks · up to 5 holdings. Sync after changing your holdings.":
-       "Monitors up to 5 of your largest holdings. Read-only; no trades.");
+       "Up to 5 holdings · sync after changing holdings.":
+       "Monitor up to 5 holdings. Manage alerts here or in the Premium bot.");
       limit.style.margin="4px 0 0";card.append(limit);
     }
     const checks=make("div");
