@@ -546,3 +546,193 @@ html body #trending #trendingRoot .ri-trend-ad .ri-trend-icon {
 #riScannerAnalysis .rsa-premium-gate p {color:#b9b2a7;margin:0 0 16px;}
 #riScannerAnalysis .rsa-premium-gate a {display:inline-flex;align-items:center;padding:11px 20px;border-radius:10px;background:linear-gradient(135deg,#f9daa7,#d8a56a);color:#17120c;font-weight:700;text-decoration:none;}
 #riScannerAnalysis .rsa-tabs [data-wallet] svg {width:13px;height:13px;margin-right:5px;color:#d9af77;vertical-align:-2px;}
+
+/* Trending: viewport-safe mobile boards and compact animated sponsored cards. */
+html body #trending #trendingRoot .ri-trend-ad {
+  padding:13px 15px!important; min-height:0!important;
+  background:radial-gradient(ellipse at 8% 15%,#70502c4d,transparent 58%),linear-gradient(140deg,#28221c,#171719 78%)!important;
+}
+html body #trending #trendingRoot .ri-trend-ad::before {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(115deg,transparent 25%,#efbb7f08 40%,#f8d5a333 49%,#efbb7f08 58%,transparent 73%)!important;
+  background-size:260% 100%!important;
+  animation:ri-sponsored-light 3.8s ease-in-out infinite!important;
+}
+html body #trending #trendingRoot .ri-trend-ad::after {
+  content:"";position:absolute;pointer-events:none;left:8%;right:8%;bottom:0;height:2px;
+  background:linear-gradient(90deg,transparent,#a77941,#ffe2ac,#a77941,transparent)!important;
+  animation:ri-sponsored-edge 3.8s ease-in-out infinite!important;
+}
+html body #trending #trendingRoot .ri-trend-ad .ri-trend-icon {
+  animation:ri-sponsored-halo 3.8s ease-in-out infinite!important;
+}
+@keyframes ri-sponsored-light {0%,12%{background-position:110% 0}80%,100%{background-position:-110% 0}}
+@keyframes ri-sponsored-edge {0%,100%{opacity:.42;transform:scaleX(.75)}50%{opacity:1;transform:scaleX(1)}}
+@keyframes ri-sponsored-halo {0%,100%{filter:drop-shadow(0 0 2px #e6b77845)}50%{filter:drop-shadow(0 0 8px #f4c88890)}}
+
+@media (max-width:760px) {
+  html body #trending.content-page-section {
+    box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0!important;
+    padding:0!important;overflow-x:clip;background-position:center top;
+  }
+  html body #trending .page-container {
+    box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0!important;
+    padding:20px 12px 64px!important;margin-inline:0!important;
+  }
+  html body #trending .page-section-heading {
+    text-align:center!important;max-width:100%;margin:0 auto 17px!important;padding:4px 0 0!important;
+  }
+  html body #trending .page-section-heading h2 {
+    font-size:clamp(23px,6.4vw,31px)!important;letter-spacing:-.7px;line-height:1.15;margin:7px 0 6px!important;
+  }
+  html body #trending .page-section-heading p {
+    font-size:12px!important;line-height:1.5;margin:0!important;
+  }
+  html body #trending #trendingRoot {
+    box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding-inline:0!important;
+  }
+  html body #trending #trendingRoot .ri-trend-ads {
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;padding:0!important;margin:0 0 14px!important;
+  }
+  html body #trending #trendingRoot .ri-trend-ad,
+  html body #trending #trendingRoot .ri-trend-ad:only-child {
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"label footer" "token footer";
+    align-items:center;gap:5px 10px;width:100%!important;max-width:100%!important;min-width:0!important;
+    box-sizing:border-box;padding:10px 12px!important;margin:0!important;border-radius:14px!important;
+  }
+  html body #trending #trendingRoot .ri-trend-ad-label {
+    grid-area:label;justify-self:start;margin:0!important;padding:3px 6px!important;font-size:8px!important;letter-spacing:.1em;
+  }
+  html body #trending #trendingRoot .ri-trend-ad > .ri-trend-token {
+    grid-area:token;display:grid!important;grid-template-columns:38px minmax(0,1fr);grid-template-areas:"icon details" "icon score";
+    align-items:center;gap:2px 8px!important;min-width:0;width:100%;margin:0!important;
+  }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-icon {
+    grid-area:icon;width:38px!important;height:38px!important;min-width:38px;max-width:38px;flex-basis:38px!important;
+  }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-token-details {grid-area:details;min-width:0;max-width:100%;margin:0!important;}
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-name {
+    font-size:15px!important;line-height:1.12;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-symbol {
+    font-size:10px!important;line-height:1.1;margin:2px 0 0!important;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-score {
+    grid-area:score;justify-self:start;font-size:11px!important;min-width:0!important;margin:0!important;padding:0!important;line-height:1.15;
+  }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-ad-footer {
+    grid-area:footer;display:flex!important;flex-direction:column;justify-content:center;align-items:flex-end!important;gap:5px!important;
+    width:auto!important;min-width:80px;margin:0!important;padding:0 0 0 11px!important;border:0!important;border-left:1px solid #8e6e474a!important;
+  }
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-ad-metric {text-align:right;min-width:0}
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-ad-metric-label {font-size:10px!important;line-height:1.1}
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-ad-metric-value {font-size:18px!important;line-height:1.2}
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-analyze {min-height:32px!important;padding:6px 12px!important;font-size:11px!important;border-radius:8px!important;white-space:nowrap}
+  html body #trending #trendingRoot .ri-trend-tabs {
+    display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:stretch;
+    width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box;
+    overflow:visible!important;margin:0 0 12px!important;padding:0!important;border:0!important;
+  }
+  html body #trending #trendingRoot .ri-trend-tabs > .ri-trend-tab:not([hidden]) {
+    display:flex!important;flex:1 1 calc((100% - 12px)/3)!important;align-items:center;justify-content:center;
+    width:auto!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:44px!important;
+    box-sizing:border-box;aspect-ratio:auto!important;padding:8px 5px!important;margin:0!important;gap:4px!important;
+    border-radius:10px!important;border:1px solid #54493b!important;background:#202021!important;
+    color:#ded3c6!important;font-size:12px!important;font-weight:600;line-height:1.15;
+    white-space:normal!important;text-align:center;opacity:1!important;filter:none!important;transform:none!important;
+  }
+  html body #trending #trendingRoot .ri-trend-tabs > .ri-trend-tab[hidden] {display:none!important}
+  html body #trending #trendingRoot .ri-trend-tabs > .ri-trend-tab[aria-selected="true"] {
+    background:linear-gradient(145deg,#463322,#27211b)!important;border-color:#c49c69!important;color:#f8d29e!important;
+    box-shadow:inset 0 -2px 0 #e7ba7d,0 3px 14px #0004!important;
+  }
+  html body #trending #trendingRoot .ri-trend-tabs > .ri-trend-tab::after {display:none!important}
+  html body #trending #trendingRoot .ri-trend-tabs > .ri-trend-tab::before {flex-shrink:0}
+  html body #trending #trendingRoot .ri-trend-tab[data-ri-board="discovery"]::before,
+  html body #trending #trendingRoot .ri-trend-tab[data-ri-board="kol"]::before {
+    display:inline-block!important;width:auto!important;height:auto!important;mask:none!important;-webkit-mask:none!important;background:none!important;
+    color:#e4bb83!important;font-size:16px!important;line-height:1;content:"✧"!important;
+  }
+  html body #trending #trendingRoot .ri-trend-tab[data-ri-board="kol"]::before {content:"◎"!important}
+  /* Keep the same table cells and live updating code; only the narrow-screen presentation changes. */
+  html body #trending #trendingRoot .ri-trend-scroll:not(.ri-inspected-scroll) {
+    display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;
+    margin:0!important;overflow:visible!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table),
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody {
+    display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;margin:0!important;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > thead {
+    position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr {
+    position:relative;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px 10px!important;
+    width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;
+    padding:10px 12px!important;margin:0 0 9px!important;border:1px solid #4d4337!important;border-radius:14px!important;
+    background:linear-gradient(145deg,#222123,#19191b)!important;box-shadow:0 4px 14px #0003!important;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr.ri-trend-featured {
+    border-color:#a47c4c!important;background:linear-gradient(135deg,#352a20,#1b1b1d 67%)!important;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr > td {
+    position:static!important;display:block!important;box-sizing:border-box;grid-area:auto!important;min-width:0!important;
+    width:auto!important;max-width:100%!important;margin:0!important;padding:6px 0 0!important;
+    border:0!important;border-top:1px solid #d5b68f1a!important;text-align:left!important;white-space:normal!important;
+    overflow-wrap:anywhere;line-height:1.3!important;font-size:13px!important;font-weight:600;background:transparent!important;
+    box-shadow:none!important;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr > td:first-child {
+    position:absolute!important;inset:10px auto auto 9px!important;width:20px!important;
+    padding:0!important;border:0!important;font-size:11px!important;line-height:42px!important;text-align:center!important;color:#b7a89b;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr > td:first-child::before {display:none!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr > td:nth-child(2) {
+    grid-column:1/-1!important;padding:0 0 2px 22px!important;border:0!important;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-token {display:flex!important;gap:8px!important;width:100%!important;min-width:0}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-avatar-link {flex:0 0 38px;min-width:0}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-icon {width:38px!important;height:38px!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-token-details {flex:1 1 auto;min-width:0!important;max-width:100%}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-name-row {display:flex!important;flex-wrap:wrap;align-items:center;gap:4px!important;min-width:0}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-name {font-size:14px!important;max-width:100%!important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-symbol {font-size:10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-copy {min-height:30px!important;padding:3px 7px!important;font-size:10px!important;flex-shrink:0}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-score {flex:0 0 auto;min-width:0!important;font-size:11px!important;white-space:nowrap;align-self:center;padding:5px 7px!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) .ri-trend-badge {margin-left:0!important;font-size:9px!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr > td:nth-child(n+3):nth-child(-n+8)::before {
+    display:block!important;position:static!important;content:"";font-size:10px!important;color:#bdafa0!important;font-weight:500;
+    line-height:1.15!important;margin:0 0 4px!important;white-space:nowrap;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) td:nth-child(3)::before {content:"Market cap"!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) td:nth-child(4)::before {content:"Liquidity"!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) td:nth-child(5)::before {content:"24h volume"!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) td:nth-child(6)::before {content:"Holders"!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) td:nth-child(7)::before {content:"Age"!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) td:nth-child(8)::before {content:"ATH drop"!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr > td:last-child {
+    grid-column:1/-1!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;padding-top:8px!important;
+  }
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr > td:last-child > :is(a,button) {
+    display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;width:100%!important;min-width:0!important;
+    min-height:42px!important;height:auto!important;padding:8px 5px!important;margin:0!important;font-size:12px!important;
+  }
+  html body #trending #trendingRoot > :not(.ri-trend-tabs) {max-width:100%;min-width:0;box-sizing:border-box}
+}
+@media (prefers-reduced-motion:reduce) {
+  html body #trending #trendingRoot .ri-trend-ad::before,
+  html body #trending #trendingRoot .ri-trend-ad::after,
+  html body #trending #trendingRoot .ri-trend-ad .ri-trend-icon {animation:none!important;transition:none!important}
+}
+@media (max-width:760px) {
+  /* Do not let a board's local scroller change the page's layout viewport. */
+  html:has(body #trending.active-page), body:has(#trending.active-page) {max-width:100%;overflow-x:clip}
+  html body #trending #trendingRoot .ri-trend-tab[data-ri-smart-tab]::before {margin-right:0!important;font-size:15px!important}
+  html body #trending #trendingRoot .ri-trend-table:not(.ri-inspected-table) > tbody > tr.ri-token-finished {
+    border-color:#975441!important;background:linear-gradient(135deg,#35231f,#1b1b1d 67%)!important;
+  }
+  html body:has(#trending.active-page) .site-header .header-menu {
+    box-sizing:border-box;width:100%;min-width:0;gap:4px!important;
+  }
+}
