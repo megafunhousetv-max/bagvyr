@@ -1,7 +1,7 @@
 import {
   getWallets
 } from "https://esm.sh/@wallet-standard/app@1.1.0";
-import { createPortfolioReview } from "./portfolio-protection.js?v=1";
+import { createPortfolioReview, eligibleHoldings } from "./portfolio-protection.js?v=2";
 
 (() => {
   "use strict";
@@ -63,44 +63,119 @@ holdingsPage: 0
     onChange: () => renderAccount()
   });
 
+  // Premium alert subscription is independent of manual scanner reviews and trading.
+  let pp = { key: null, data: null, busy: false, error: false, fetched: 0 };
+  function ppContext() {
+    const key = reviewKey();
+    if (pp.key !== key) pp = { key, data: null, busy: false, error: false, fetched: 0 };
+    return pp;
+  }
+  async function ppRequest(enabled = null, contracts = null) {
+    const request = ppContext();
+    if (!request.key || request.busy || !client()) return;
+    request.busy = true;
+    request.error = false;
+    request.fetched = Date.now();
+    if (enabled !== null) renderAccount();
+    try {
+      const { data, error } = await client().rpc("ri_pp_settings", { p_enabled: enabled, p_contracts: contracts });
+      if (error || data?.success !== true || !Array.isArray(data.checks)) throw new Error("Protection settings unavailable");
+      if (pp === request && reviewKey() === request.key) request.data = data;
+    } catch {
+      if (pp === request && reviewKey() === request.key) request.error = true;
+    } finally {
+      request.busy = false;
+      if (pp === request && reviewKey() === request.key && location.hash === "#account") renderAccount();
+    }
+  }
+  function ppTag(label, color) {
+    const tag = make("span", "", label);
+    Object.assign(tag.style, {display:"inline-block",fontSize:"11px",fontWeight:"800",letterSpacing:".03em",padding:"4px 9px",
+      border:"1px solid "+color+"66",borderRadius:"7px",color,background:color+"14",whiteSpace:"nowrap"});
+    return tag;
+  }
+  function ppEventText(event) {
+    if (!event) return "";
+    const parts = [];
+    if (Number.isFinite(event.mc_drop)) parts.push("MC −"+event.mc_drop+"%");
+    if (Number.isFinite(event.liquidity_drop)) parts.push("Liquidity −"+event.liquidity_drop+"%");
+    if (Number.isFinite(event.score_drop)) parts.push("Score −"+event.score_drop+" pts");
+    return parts.join(" · ");
+  }
   function renderPortfolioProtection(root, review, tokens, incompleteBalance) {
-    const card = make("section", "rt-card");
-    card.setAttribute("aria-label", "Portfolio Protection");
-    card.style.margin = "12px 0";
-    card.style.padding = "14px 18px";
-    const header = make("div", "rt-heading");
-    header.style.marginBottom = "0";
-    header.style.flexWrap = "wrap";
-    const title = make("div");
-    const status = [];
-    if (!review.total) status.push("No tokens to check");
-    else if (!review.reviewed) status.push(review.busy ? "Checking tokens…" : "Check the risk of your tokens");
-    else {
-      status.push(review.reviewed + "/" + review.total + " checked");
-      if (review.attention) status.push(review.attention + " to review");
-      if (review.incomplete) status.push(review.incomplete + " with limited data");
+    const request = ppContext();
+    const settings = request.data;
+    const selected = eligibleHoldings(tokens).slice(0,5).map(x=>x.mint);
+    const enabled = settings?.enabled === true;
+    const saved = settings?.saved_enabled === true;
+    const checked = settings?.checks || [];
+    const recent = checked.filter(x=>x.last_alert_at && Date.now()-Date.parse(x.last_alert_at)<86400000);
+    const changed = selected.length !== checked.length || selected.some(mint=>!checked.some(x=>x.contract===mint));
+    if (request.key && !request.busy && !document.hidden && location.hash === "#account" &&
+        Date.now() - request.fetched > 45000) void ppRequest();
+    const card = make("section","rt-card");
+    card.setAttribute("aria-label","Portfolio Protection");
+    Object.assign(card.style,{margin:"14px 0",padding:"18px",borderColor:enabled?"#9f8050":"",background:"linear-gradient(120deg,rgba(203,159,94,.065),transparent 75%)"});
+    const head=make("div","rt-heading");
+    Object.assign(head.style,{marginBottom:"12px",gap:"10px",flexWrap:"wrap",alignItems:"center"});
+    const title=make("div");
+    const titleLine=make("div");
+    Object.assign(titleLine.style,{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"});
+    titleLine.append(make("h3","","Portfolio Protection"),ppTag("PREMIUM","#e8bd80"));
+    title.append(titleLine);
+    const description=make("p","rt-small",settings?.premium===false?"Unlock automatic portfolio alerts with Premium.":
+      settings && !settings.telegram_linked?"Link your Premium Telegram bot to receive alerts.":
+      enabled?checked.length+" token"+(checked.length===1?"":"s")+" monitored · Telegram alerts":"Get Telegram alerts when market risk increases.");
+    description.style.margin="5px 0 0";
+    title.append(description);
+    head.append(title,ppTag(request.error?"UNAVAILABLE":!settings?"LOADING":enabled?"ALERTS ON":saved?"PAUSED":"ALERTS OFF",
+      enabled?"#71e0aa":saved?"#f1ba79":"#b9b1a6"));
+    card.append(head);
+    if (request.error) {
+      card.append(button("Retry settings",()=>ppRequest(),"rt-button"));
+    } else if (settings?.premium===false && !saved) {
+      const link=make("a","rt-button rt-primary","View Premium");
+      link.href="#premium"; card.append(link);
+    } else if (settings && !settings.telegram_linked && !saved) {
+      const link=make("a","rt-button rt-primary","Connect Telegram");
+      link.href="https://t.me/RugInspectPremium_bot"; link.target="_blank"; link.rel="noopener noreferrer";card.append(link);
+    } else if (settings) {
+      const controls=make("div");
+      Object.assign(controls.style,{display:"flex",gap:"8px",flexWrap:"wrap",alignItems:"center"});
+      const toggle=button(request.busy?"Updating…":enabled||saved?"Turn off alerts":"Enable Telegram alerts",()=>ppRequest(!(enabled||saved),enabled||saved?null:selected),"rt-button "+(enabled||saved?"":"rt-primary"));
+      toggle.disabled=request.busy||(!(enabled||saved)&&(!selected.length||incompleteBalance||!settings.wallet_verified));
+      controls.append(toggle);
+      if (enabled && changed && !incompleteBalance && selected.length) {
+        const refresh=button("Sync holdings",()=>ppRequest(true,selected),"rt-button");
+        refresh.disabled=request.busy;controls.append(refresh);
+      }
+      card.append(controls);
+      const note=make("p","rt-small", "MC −10% · Liquidity −20% · Recent scanner score drops");
+      note.style.margin="10px 0 2px"; card.append(note);
+      const limit=make("p","rt-small",enabled?
+       "Background checks · up to 5 holdings. Sync after changing your holdings.":
+       "Monitors up to 5 of your largest holdings. Read-only; no trades.");
+      limit.style.margin="4px 0 0";card.append(limit);
     }
-    if (!review.busy && review.cooldown && review.remaining) status.push("Next check shortly");
-    else if (!review.busy && review.remaining > 3) status.push("3 tokens per check");
-    if (incompleteBalance) status.push("Incomplete wallet data");
-    const locked = review.notice.startsWith("Premium required");
-    const accessError = review.notice.startsWith("Premium access could not");
-    const message = make("p", "rt-small", locked ? "Unlock with Premium" :
-      accessError ? "Access check failed. Try again." : status.join(" · "));
-    message.style.margin = "4px 0 0";
-    message.setAttribute("aria-live", "polite");
-    if (locked) {
-      const unlock = make("a", "", "View Premium");
-      unlock.href = "#premium";
-      message.append(" · ", unlock);
+    const checks=make("div");
+    Object.assign(checks.style,{display:"flex",gap:"8px",flexWrap:"wrap",alignItems:"center",borderTop:"1px solid rgba(218,180,123,.19)",paddingTop:"12px",marginTop:"14px"});
+    if (review.reviewed) {
+      checks.append(ppTag(review.reviewed+"/"+review.total+" checked","#d4c4ae"));
+      if(review.attention) checks.append(ppTag(review.attention+" need review","#ff9c94"));
+      if(review.incomplete) checks.append(ppTag(review.incomplete+" limited","#edbd80"));
+    } else if(settings?.premium !== false) checks.append(make("span","rt-small",review.busy?"Checking token risks…":"Check token risks now"));
+    if (recent.length && enabled) checks.append(ppTag(recent.length+" alert"+(recent.length===1?"":"s")+" · 24h","#ff9c94"));
+    if (settings?.premium!==false && review.total) {
+      const action=button(review.busy?"Checking…":review.remaining?(review.cooldown?"Check shortly":"Check risks"):"Checked",
+        ()=>portfolioReview.run(reviewKey(),tokens),"rt-button");
+      action.disabled=review.busy||review.cooldown>0||!review.remaining;
+      action.style.marginLeft="auto";
+      action.title="Checks up to three holdings per batch; scanner results expire after five minutes.";
+      checks.append(action);
     }
-    title.append(make("h3", "", "Portfolio Protection · Premium"), message);
-    const action = button(review.busy ? "Checking…" : review.total && !review.remaining ? "Checked" : "Check portfolio",
-      () => portfolioReview.run(reviewKey(), tokens), "rt-button rt-primary");
-    action.disabled = review.busy || review.cooldown > 0 || !review.remaining;
-    action.title = "Manual risk check. Up to 3 tokens per check. Results expire after 5 minutes; not a safety guarantee.";
-    header.append(title, action);
-    card.append(header);
+    card.append(checks);
+    if (incompleteBalance) card.append(make("p","rt-small","Some wallet balances are unavailable."));
+    if (review.notice.startsWith("Premium access could not")) card.append(make("p","rt-small","Risk check unavailable. Try again."));
     root.append(card);
   }
 
@@ -1802,20 +1877,34 @@ for (const token of pageRows) {
       make("small", "rt-muted", token.name)
     );
 
-    const finding = review.rows.get(token.mint);
-    if (finding) {
-      const detail = [
-        finding.score === null ? finding.label : "Scanner " + Math.round(finding.score) + "/100 · " + finding.label,
-        finding.partial || !finding.coverageReported ? "Limited data" : "",
-        ...finding.flags
-      ].filter(Boolean).join(" · ");
-      const risk = make("small", "rt-muted", detail);
-      risk.style.whiteSpace = "normal";
-      risk.title = "Checked " + new Date(finding.checkedAt).toLocaleTimeString() + " · Not a safety guarantee";
-      if (finding.flags.length || (finding.score !== null && finding.score < 60)) {
-        risk.style.color = "#f3a5a0";
+    if (token.mint !== SOL) {
+      const finding=review.rows.get(token.mint);
+      const settings=ppContext().data;
+      if (finding && settings?.premium !== false) {
+        const high=finding.flags.length>0 || (finding.score!==null && finding.score<80);
+        const limited=finding.partial || !finding.coverageReported || finding.score===null;
+        const detail=[finding.score!==null?" "+Math.round(finding.score)+"/100":"",...finding.flags.slice(0,2)].filter(Boolean).join(" · ");
+        const line=make("div");
+        Object.assign(line.style,{display:"flex",gap:"5px",flexWrap:"wrap",alignItems:"center",marginTop:"3px"});
+        line.append(ppTag(high?"REVIEW":limited?"LIMITED DATA":"LOWER DETECTED RISK",high?"#ff9c94":limited?"#edbd80":"#75d9a8"));
+        if(limited&&high) line.append(ppTag("LIMITED","#edbd80"));
+        if(detail) line.append(make("small","rt-muted",detail));
+        line.title="Checked "+new Date(finding.checkedAt).toLocaleTimeString()+" · Not a safety guarantee";
+        tokenText.append(line);
+      } else if(settings?.premium !== false) {
+        tokenText.append(make("small","rt-muted","Risk not checked"));
       }
-      tokenText.append(risk);
+      const monitor=settings?.enabled ? settings.checks.find(x=>x.contract===token.mint):null;
+      if(monitor) {
+        const waiting=!monitor.checked_at||monitor.status==="waiting"||monitor.status==="paused";
+        const recent=monitor.checked_at && Date.now()-Date.parse(monitor.checked_at)<10*60*1000;
+        const last=monitor.last_alert_at && Date.now()-Date.parse(monitor.last_alert_at)<86400000;
+        const msg=last?ppEventText(monitor.last_event)+(monitor.delivery==="sent"?" · Alert sent":monitor.delivery==="failed"?" · Delivery failed":" · Alert detected"):
+          waiting?"Alert check pending":monitor.status==="not_held"?"Holding not confirmed":!recent?"Monitoring delayed":monitor.status==="limited"?"Alert coverage limited":"Alert monitoring active";
+        const small=make("small","rt-muted",msg);
+        small.style.whiteSpace="normal"; small.style.color=last?"#ff9c94":waiting||!recent||(monitor.status==="limited"||monitor.status==="not_held")?"#edbd80":"#75d9a8";
+        tokenText.append(small);
+      }
     }
 
     asset.append(tokenIcon, tokenText);
