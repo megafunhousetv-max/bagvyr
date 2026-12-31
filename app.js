@@ -10192,8 +10192,9 @@ function riPrepareBundlerSection() {
 
   document.getElementById("riBundlerRows")
     ?.replaceChildren();
-  document.getElementById("riBundlerMap")
-    ?.replaceChildren();
+  const mapHost = document.getElementById("riBundlerMap");
+  mapHost?.__riMapStop?.();
+  mapHost?.replaceChildren();
 
   document.getElementById("riBundlerCount")
     .textContent = "—";
@@ -10401,13 +10402,43 @@ async function riLoadBundlerHolders(force = false) {
 
     riBundlerRenderRows(holders);
 
-    // Reuse the validated premium response; no additional provider calls.
+    // Map uses the validated premium response; the optional relationship overlay
+    // reads only the existing saved Rug Memory report, never a new wallet scan.
     try {
       const currentAccess = window.RI_PREMIUM?.getAccessState?.();
       if (currentAccess?.admin === true || currentAccess?.premium === true) {
         const measuredAt = Date.parse(result.measured_at);
         window.RI_WALLET_MAP?.mount(document.getElementById("riBundlerMap"), {
           mode: "bundler",
+          loadLinks: async signal => {
+            const active = window.RI_PREMIUM?.getAccessState?.();
+            if ((!active?.admin && !active?.premium) || state.currentContract !== contract) {
+              throw new Error("Access unavailable");
+            }
+            const linkController = new AbortController();
+            const abort = () => linkController.abort();
+            signal.addEventListener("abort", abort, {once:true});
+            if (signal.aborted) abort();
+            const timer = setTimeout(abort, 10000);
+            try {
+              const headers = await window.RI_PREMIUM.getHeaders();
+              const res = await fetch(CONFIG.API_BASE + "/api/rug-memory?ca=" + encodeURIComponent(contract), {
+                headers, cache:"no-store", signal:linkController.signal
+              });
+              const saved = await res.json();
+              const current = window.RI_PREMIUM?.getAccessState?.();
+              if (signal.aborted || state.currentContract !== contract ||
+                  (!current?.admin && !current?.premium) || !res.ok ||
+                  saved?.success !== true || saved.mint !== contract ||
+                  !Array.isArray(saved.links)) {
+                throw new Error("Saved relationship data unavailable");
+              }
+              return saved.links.map(l => ({a:l.wallet_a,b:l.wallet_b,type:l.link_type}));
+            } finally {
+              clearTimeout(timer);
+              signal.removeEventListener("abort", abort);
+            }
+          },
           nodes: holders.map(holder => ({
             address: holder.address,
             percentage: holder.supplyPercentage,
@@ -10417,7 +10448,9 @@ async function riLoadBundlerHolders(force = false) {
       }
     } catch (error) {
       console.warn("Bundler map unavailable", error);
-      document.getElementById("riBundlerMap")?.replaceChildren();
+      const mapHost = document.getElementById("riBundlerMap");
+      mapHost?.__riMapStop?.();
+      mapHost?.replaceChildren();
     }
 
     document.getElementById("riBundlerCount")
