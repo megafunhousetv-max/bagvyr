@@ -10,7 +10,9 @@
   // Colors describe supply ranges, never a confidence or shared-ownership claim.
   const bands = [
     {id:"large", label:"1%+", color:"#f2c487", min:1},
-    {id:"mid", label:"0.1–<1%", color:"#ba9bf8", min:.1},
+    {id:"upper", label:"0.5–<1%", color:"#eda778", min:.5},
+    {id:"medium", label:"0.2–<0.5%", color:"#82bbf5", min:.2},
+    {id:"mid", label:"0.1–<0.2%", color:"#ba9bf8", min:.1},
     {id:"small", label:"0.05–<0.1%", color:"#67d7cf", min:.05},
     {id:"tiny", label:"<0.05%", color:"#e89db5", min:0},
     {id:"unknown", label:"Unknown", color:"#89929f", min:null}
