@@ -112,3 +112,8 @@
 @media(prefers-reduced-motion:reduce){.ri-map-provider::after{animation:none!important}}
 
 .ri-map-bundler-card .ri-map-legend{margin-top:10px;margin-bottom:0}
+
+/* Keep labels inside their own bubble, even with dense reports. */
+.ri-map-bundler-card .ri-map-node{container-type:inline-size}
+.ri-map-bundler-card .ri-map-node-label{font-size:clamp(7px,25cqw,15px);max-width:100%;white-space:nowrap;line-height:1}
+@container(max-width:27px){.ri-map-bundler-card .ri-map-node-label{display:none}}
