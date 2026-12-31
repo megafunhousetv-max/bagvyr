@@ -14,7 +14,7 @@ export function eligibleHoldings(tokens) {
         !/^\d+$/.test(String(token.raw)) || !/[1-9]/.test(String(token.raw)) ||
         !Number.isInteger(token.decimals) || token.decimals < 0 || token.decimals > 255) return [];
     seen.add(token.mint);
-    const price = token.price;
+    const price = typeof token.price === "number" ? token.price : typeof token.price === "string" && token.price.trim() ? Number(token.price) : null;
     const value = typeof price === "number" && Number.isFinite(price) && price >= 0
       ? Number(token.raw) / 10 ** token.decimals * price : -1;
     return [{ mint: token.mint, value: Number.isFinite(value) ? value : -1 }];
@@ -36,6 +36,16 @@ export function scannerResult(data, mint, now = Date.now()) {
   const flags = [];
   if (data.authorities?.mintAuthorityDisabled === false) flags.push("Mint authority enabled");
   if (data.authorities?.freezeAuthorityDisabled === false) flags.push("Freeze authority enabled");
+  const percent = value => {
+    if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
+    const n = Number(value); return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
+  };
+  const top10 = percent(data.holders?.adjusted?.top10Concentration ?? data.holders?.top10Concentration);
+  if (top10 !== null && top10 >= 35) flags.push("Top 10 hold " + top10.toFixed(1) + "%");
+  const dev = percent(data.creator?.supplyOwned);
+  if (dev !== null && dev >= 10) flags.push("Creator holds " + dev.toFixed(1) + "%");
+  const drop = percent(data.market?.dropFromPeakPercent);
+  if (drop !== null && drop >= 60 && data.market?.athEstimated !== true) flags.push("MC " + drop.toFixed(1) + "% below peak");
   return {
     score: data.dataCompleteness?.canScore === false ? null : score, label,
     partial, coverageReported: Array.isArray(missing) || data.dataCompleteness?.canScore === true,
