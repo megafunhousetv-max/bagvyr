@@ -7,6 +7,15 @@
   const list = a => Array.isArray(a) ? a : [];
   const palette = ["#e8b66f", "#84bce8", "#c79eea", "#e79a8f", "#a9c5a1", "#bdaee8"];
   const W = 1000;
+  // Colors describe supply ranges, never a confidence or shared-ownership claim.
+  const bands = [
+    {id:"large", label:"1%+", color:"#f2c487", min:1},
+    {id:"mid", label:"0.1–<1%", color:"#ba9bf8", min:.1},
+    {id:"small", label:"0.05–<0.1%", color:"#67d7cf", min:.05},
+    {id:"tiny", label:"<0.05%", color:"#e89db5", min:0},
+    {id:"unknown", label:"Unknown", color:"#89929f", min:null}
+  ];
+  const supplyBand = n => finite(n) ? bands.find(b=>b.min!==null&&n>=b.min) : bands[bands.length-1];
   const pct = n => finite(n) ? (n > 0 && n < 0.01 ? "<0.01%" : n.toLocaleString("en-US", {maximumFractionDigits: 2}) + "%") : "Holding unavailable";
 
   function model(config) {
@@ -24,9 +33,11 @@
     };
     list(config.nodes).forEach(put);
     const edges = [], keys = new Set();
-    if (!provider) {
+    if (!provider || config.evidenceState === "available") {
       for (const e of list(config.edges)) {
         if (!valid(e?.a) || !valid(e?.b) || e.a === e.b) continue;
+        // The bundler overlay may only include wallets from its reported list.
+        if (provider && (!byId.has(e.a) || !byId.has(e.b))) continue;
         const type = typeof e.type === "string" ? e.type : "recorded";
         const key = [e.a, e.b].sort().join(":") + ":" + type;
         if (keys.has(key)) continue;
@@ -38,7 +49,7 @@
         byId.get(e.a).edges.push(edge);
         byId.get(e.b).edges.push(edge);
       }
-      list(config.groups).forEach((g, i) => {
+      if (!provider) list(config.groups).forEach((g, i) => {
         const members = [...new Set(list(g?.wallets).filter(valid))];
         if (members.length < 2) return;
         const label = g.bundle_confirmed === true ? "Confirmed bundle" :
@@ -72,11 +83,16 @@
     for (const group of components) {
       const color = group.length > 1 ? palette[cluster++ % palette.length] : null;
       group.forEach(n => {
-        n.color = provider ? palette[0] : color || (n.groups.length ? "#c79eea" : "#89909c");
+        n.band = supplyBand(n.percentage);
+        n.color = provider ? n.band.color : color || (n.groups.length ? "#c79eea" : "#89909c");
         n.connected = !!(n.edges.length || n.groups.length);
       });
     }
-    return {nodes, edges, components, byId, clusters: cluster, provider};
+    const ranked = [...nodes].sort((a,b)=>(b.percentage??-1)-(a.percentage??-1));
+    ranked.forEach((n,i)=>n.rank=i+1);
+    const sum = nodes.reduce((v,n)=>v+(n.percentage??0),0);
+    const listedSupply = nodes.length && nodes.every(n=>n.percentage!==null) && sum<=100.000001 ? Math.min(100,sum) : null;
+    return {nodes, edges, components, byId, clusters: cluster, provider, listedSupply};
   }
 
   // Compact circle packing: proximity is purely a visual layout choice.
@@ -119,15 +135,15 @@
     const nodes = m.components.flat(), count = nodes.length;
     const max = nodes.reduce((v,n)=>Math.max(v,n.percentage??0),0.01);
     const radiusCap = count<=8 ? 58 : count<=30 ? 45 : count<=100 ? 36 : 28;
-    const minRadius = count<=8 ? 21 : count<=100 ? 15 : 12;
+    const minRadius = m.provider && count<=8 ? 25 : count<=8 ? 21 : count<=100 ? 15 : 12;
     nodes.forEach(n => {
       n.r = n.percentage === null ? minRadius : minRadius + (radiusCap-minRadius)*Math.sqrt(n.percentage/max);
     });
     let groups;
     if(count<=140) {
       // The order of provider bubbles is just supply order, not common ownership.
-      if(m.provider) {
-        pack([...nodes].sort((a,b)=>b.r-a.r), 13);
+      if(m.provider && !m.edges.length) {
+        pack([...nodes].sort((a,b)=>b.r-a.r), 11);
       } else {
         groups=m.components.map(group=>{
           // Start with most connected wallet to keep the visual center meaningful.
@@ -135,7 +151,7 @@
           const radius=pack(ordered,12);
           return {r:radius,x:0,y:0,nodes:ordered};
         }).sort((a,b)=>b.r-a.r);
-        pack(groups, 23);
+        pack(groups, m.provider ? 14 : 23);
         for(const g of groups) for(const n of g.nodes){n.x+=g.x;n.y+=g.y;}
       }
     } else {
@@ -154,9 +170,9 @@
       for(const n of nodes){const x=n.x;n.x=n.y;n.y=-x;}
       ({minX,maxX,minY,maxY}=bounds());
     }
-    const pad=count<=8?38:34;
-    const width=Math.max(count<=8?350:440,Math.ceil(maxX-minX+pad*2));
-    const height=Math.max(count<=8?280:340,Math.ceil(maxY-minY+pad*2));
+    const pad=m.provider?25:count<=8?38:34;
+    const width=Math.max(m.provider&&count<=8?270:count<=8?350:440,Math.ceil(maxX-minX+pad*2));
+    const height=Math.max(m.provider&&count<=8?220:count<=8?280:340,Math.ceil(maxY-minY+pad*2));
     const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
     for(const n of nodes){n.x=n.x-cx+width/2;n.y=n.y-cy+height/2;n.fx=n.x;n.fy=n.y;}
     m.width=width;
@@ -175,13 +191,14 @@
     if(typeof host.__riMapStop==="function") host.__riMapStop();
     const m=model(config), H=layout(m), width=m.width || W;
     host.replaceChildren();
-    const card=el("section","ri-map-card");
+    const card=el("section","ri-map-card"+(m.provider?" ri-map-bundler-card":""));
     const header=el("div","ri-map-header");
     const heading=el("div");
     heading.append(el("h4","ri-map-title",m.provider?"Bundler map":"Wallet map"),
       el("p","ri-map-sub",m.provider?"Provider-reported wallets · size follows supply held":"Recorded wallet relationships · size follows known supply held"));
     const totals=el("div","ri-map-totals");
     totals.append(el("span","ri-map-count",m.nodes.length+" wallets"));
+    if(m.provider&&m.nodes.length) totals.append(el("span","ri-map-count","Listed supply "+pct(m.listedSupply)));
     if(!m.provider) totals.append(el("span","ri-map-count",m.edges.length+" links"),el("span","ri-map-count",m.clusters+" linked clusters"));
     header.append(heading,totals); card.append(header); host.append(card);
     if(!m.nodes.length) {
@@ -190,11 +207,11 @@
     }
 
     const stage=el("div","ri-map-stage"), world=el("div","ri-map-world");
-    stage.style.setProperty("--ri-map-height", (m.nodes.length<=8?350:m.nodes.length<=30?440:520)+"px");
+    stage.style.setProperty("--ri-map-height", (m.provider?(m.nodes.length<=8?350:m.nodes.length<=30?410:480):m.nodes.length<=8?350:m.nodes.length<=30?440:520)+"px");
     stage.classList.add("ri-map-paused");
     if(m.provider) stage.classList.add("ri-map-provider");
     world.style.aspectRatio=width+" / "+H;
-    world.style.maxWidth="calc(100cqh * "+(width/H)+")";
+    world.style.maxWidth="calc("+(m.provider?86:100)+"cqh * "+(width/H)+")";
     world.setAttribute("role","group"); world.setAttribute("aria-label","Wallet network. Select a bubble to see wallet details.");
     const edgeEls=[];
     function placeEdge(e,line) {
@@ -214,7 +231,24 @@
       line.setAttribute("aria-hidden","true");world.append(line);edgeEls.push([e,line]);
     }
     const detail=el("div","ri-map-detail"), nodeEls=new Map();
-    let selectedAddress=null;
+    const filters = el("div","ri-map-filters"), filterButtons=new Map();
+    let activeBand=config.band||"all", selectedAddress=null;
+    function filter(id){
+      activeBand=id;
+      for(const [key,b] of filterButtons)b.setAttribute("aria-pressed",String(key===id));
+      for(const [address,b] of nodeEls)b.classList.toggle("ri-map-muted-node",id!=="all"&&m.byId.get(address).band.id!==id);
+      for(const [e,line] of edgeEls)line.classList.toggle("ri-map-muted-edge",id!=="all"&&m.byId.get(e.a).band.id!==id&&m.byId.get(e.b).band.id!==id);
+    }
+    if(m.provider){
+      for(const band of [{id:"all",label:"All",color:"#ecc18c"},...bands]){
+        const count=band.id==="all"?m.nodes.length:m.nodes.filter(n=>n.band.id===band.id).length;
+        if(!count)continue;
+        const b=button(band.label+" · "+count,"ri-map-filter",()=>filter(band.id));
+        b.style.setProperty("--band-color",band.color);
+        b.title=band.id==="all"?"Show all reported wallets":"Highlight supply range "+band.label;
+        filterButtons.set(band.id,b);filters.append(b);
+      }
+    }
     function select(n) {
       selectedAddress=n.address;
       for(const [address,b] of nodeEls) {
@@ -226,9 +260,14 @@
       for(const [e,line] of edgeEls) line.classList.toggle("ri-map-edge-selected",e.a===n.address||e.b===n.address);
       detail.replaceChildren();
       const info=el("div","ri-map-detail-info");
-      info.append(el("span","ri-map-detail-role",n.role),el("strong","ri-map-detail-address",n.address),el("span","ri-map-detail-holding",n.holding));
+      if(m.provider){
+        const label=el("span","ri-map-detail-role","Selected wallet · #"+n.rank);
+        label.style.setProperty("--band-color",n.color);
+        info.append(label,el("span","ri-map-detail-holding",n.holding),el("span","ri-map-detail-caption","Reported supply held"),el("strong","ri-map-detail-address",n.address));
+      }else info.append(el("span","ri-map-detail-role",n.role),el("strong","ri-map-detail-address",n.address),el("span","ri-map-detail-holding",n.holding));
       if(n.checkedAt) info.append(el("span","ri-map-sub","Snapshot: "+n.checkedAt));
-      const note=m.provider?"Provider-reported; individual bundle IDs unavailable.":n.edges.length||n.groups.length?
+      const note=m.provider?(n.edges.length?n.edges.length+" recorded connection"+(n.edges.length===1?"":"s"):
+        config.evidenceState==="available"?"No links recorded for this wallet in the saved sample.":"Provider-reported wallet; bundle IDs unavailable."):n.edges.length||n.groups.length?
         [n.edges.length?n.edges.length+" recorded connection"+(n.edges.length!==1?"s":""):"",...n.groups].filter(Boolean).join(" · "):
         "No relationship recorded in this sample.";
       info.append(el("span","ri-map-sub",note));
@@ -241,6 +280,12 @@
         info.append(proof);
       }
       const actions=el("div","ri-map-detail-actions");
+      if(m.provider){
+        const copy=button("Copy address","ri-map-action",async()=>{
+          try{await navigator.clipboard.writeText(n.address);copy.textContent="Copied";}
+          catch{copy.textContent="Copy failed";}
+        });actions.append(copy);
+      }
       const explorer=el("a","ri-map-action","Solscan ↗"); explorer.href="https://solscan.io/account/"+n.address;explorer.target="_blank";explorer.rel="noopener noreferrer";actions.append(explorer);
       if(typeof config.onInspect==="function") actions.append(button("View wallet evidence","ri-map-action",()=>config.onInspect(n.address)));
       detail.append(info,actions);
@@ -256,7 +301,7 @@
       b.addEventListener("pointerleave",()=>{n.hovered=false;});
       b.addEventListener("focus",()=>{n.focused=true;});
       b.addEventListener("blur",()=>{n.focused=false;});
-      if(n.percentage!==null && n.r>=21 && n.percentage>=0.01) b.append(el("span","ri-map-node-label",pct(n.percentage)));
+      if(n.percentage!==null && n.r>=21 && (m.provider||n.percentage>=0.01)) b.append(el("span","ri-map-node-label",pct(n.percentage)));
       world.append(b);nodeEls.set(n.address,b);
     });
     stage.append(world);
@@ -273,16 +318,21 @@
     const motion=button("Ⅱ","ri-map-control ri-map-motion",()=>{manualPause=!manualPause;refreshMotion();});
     motion.setAttribute("aria-label","Pause or resume map animations");
     controls.append(minus,plus,reset,motion);stage.append(controls);
+    if(m.provider){
+      stage.append(el("div","ri-map-stage-label","SUPPLY MAP"));
+      stage.append(el("div","ri-map-stage-hint","Select a wallet · Drag to explore"));
+    }
 
     // One animation clock keeps actual line endpoints synchronized with drifting
     // bubbles. Stop the clock off-screen and on disposal. No network activity.
     const reduced=typeof window!=="undefined"&&window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const canMove=typeof requestAnimationFrame==="function"&&m.nodes.length<=140&&m.edges.length<=360;
-    let manualPause=false,visible=false,raf=0,last=0,observer=null,disposed=false;
+    let manualPause=!!config.paused,visible=false,raf=0,last=0,observer=null,disposed=false;
+    let linkRequest=null;
     const moveNodes=t=>{
       for(const [i,n] of m.nodes.entries()){
         if(n.hovered||n.focused||n.address===selectedAddress)continue;
-        const phase=i*2.399963,amp=n.r>26?3.5:2.7;
+        const phase=i*2.399963,amp=m.provider?2.7:n.r>26?3.5:2.7;
         n.fx=n.x+Math.sin(t*.92+phase)*amp+Math.cos(t*1.31+phase)*1.3;
         n.fy=n.y+Math.cos(t*.74+phase)*amp+Math.sin(t*1.14+phase)*1.3;
         const b=nodeEls.get(n.address);
@@ -295,7 +345,7 @@
       raf=0;stage.classList.add("ri-map-paused");
     };
     function dispose(){
-      disposed=true;stopMotion();observer?.disconnect();
+      disposed=true;stopMotion();observer?.disconnect();linkRequest?.abort();
       reduced?.removeEventListener?.("change",refreshMotion);
       if(host.__riMapStop===dispose)delete host.__riMapStop;
     }
@@ -339,8 +389,7 @@
 
     const legend=el("div","ri-map-legend");
     function entry(cls, label){const item=el("span","ri-map-legend-item"); item.append(el("i","ri-map-legend-mark "+cls),document.createTextNode(label));legend.append(item);}
-    if(m.provider) entry("ri-map-mark-provider","Reported bundler");
-    else {
+    if(!m.provider) {
       entry("ri-map-mark-holding","Linked / group wallet");
       entry("ri-map-mark-isolated","No recorded link");
       if(m.edges.some(e=>e.kind==="transfer")) entry("ri-map-mark-transfer","Direct transfer");
@@ -348,12 +397,49 @@
       if(m.edges.some(e=>e.kind==="cobuy")) entry("ri-map-mark-cobuy","Repeated co-buy");
       if(m.edges.some(e=>e.kind==="other")) entry("ri-map-mark-other","Other recorded link");
     }
-    if(m.nodes.some(n=>n.percentage===null)) entry("ri-map-mark-unknown","Holding unavailable");
-    card.append(stage,legend,detail,el("p","ri-map-foot",m.provider?
-      "Proximity is for readability only; no lines are drawn without relationship evidence. Bubble size follows supplied percentages.":
-      "Sampled records only. Animated links depict recorded relationships, not live transfers. Colors and links do not prove common ownership or bundle membership."));
+    if(m.provider){
+      if(m.edges.some(e=>e.kind==="transfer")) entry("ri-map-mark-transfer","Direct transfer");
+      if(m.edges.some(e=>e.kind==="funding")) entry("ri-map-mark-funding","Shared funder");
+      if(m.edges.some(e=>e.kind==="cobuy")) entry("ri-map-mark-cobuy","Repeated co-buy");
+      if(m.edges.some(e=>e.kind==="other")) entry("ri-map-mark-other","Other recorded link");
+      const toolbar=el("div","ri-map-toolbar");
+      toolbar.append(el("span","ri-map-filter-caption","Supply bands"),filters);
+      const body=el("div","ri-map-body");
+      body.append(stage,detail);
+      const status=el("div","ri-map-link-status");
+      const statusText=el("span","",config.evidenceState==="available"?m.edges.length+" recorded links in saved sample":typeof config.loadLinks==="function"&&m.nodes.length>1?"Checking saved wallet links…":"Recorded links unavailable");
+      status.append(statusText);
+      const loadButton=button("Check links","ri-map-action",()=>void loadLinks());
+      async function loadLinks(){
+        if(disposed||linkRequest||typeof config.loadLinks!=="function")return;
+        const request=new AbortController();linkRequest=request;
+        loadButton.disabled=true;statusText.textContent="Checking saved wallet links…";
+        try{
+          const links=await config.loadLinks(request.signal);
+          if(disposed||request.signal.aborted||host.__riMapStop!==dispose)return;
+          if(!Array.isArray(links))throw new Error("No saved report");
+          // Only endpoints in this provider sample will be drawn by model().
+          if(!m.edges.length&&!links.some(e=>e.a!==e.b&&m.byId.has(e.a)&&m.byId.has(e.b))){
+            config={...config,evidenceState:"available"};
+            statusText.textContent="0 recorded links in saved sample";
+            loadButton.textContent="Recheck links";select(m.byId.get(selectedAddress));return;
+          }
+          mount(host,{...config,focus:selectedAddress,band:activeBand,paused:manualPause,edges:links,evidenceState:"available"});
+        }catch{
+          if(!disposed&&!request.signal.aborted){statusText.textContent="Saved wallet links unavailable";loadButton.textContent="Retry links";}
+        }finally{if(linkRequest===request){linkRequest=null;loadButton.disabled=false;}}
+      }
+      if(typeof config.loadLinks==="function"&&m.nodes.length>1){
+        status.append(loadButton);
+        if(config.evidenceState!=="available")void loadLinks();
+      }
+      card.append(toolbar,body,status);if(m.edges.length)card.append(legend);card.append(el("p","ri-map-foot","Bubble size and color follow reported supply. Lines show recorded relationships, not live transfers or proof of common ownership."));
+    }else{
+      if(m.nodes.some(n=>n.percentage===null)) entry("ri-map-mark-unknown","Holding unavailable");
+      card.append(stage,legend,detail,el("p","ri-map-foot","Sampled records only. Animated links depict recorded relationships, not live transfers. Colors and links do not prove common ownership or bundle membership."));
+    }
     const focused=m.byId.get(config.focus) || m.nodes.find(n=>n.connected) || [...m.nodes].sort((a,b)=>(b.percentage??-1)-(a.percentage??-1))[0];
-    select(focused); apply();
+    select(focused); if(m.provider)filter(activeBand); apply();
   }
   const api={mount,model,layout};
   if(typeof module!=="undefined"&&module.exports) module.exports=api;
