@@ -17,50 +17,67 @@ function setAllowed(v){if(v!==allowed){allowed=v;document.dispatchEvent(new Even
 async function access(force=false){if(checking||!client()||!force&&Date.now()-lastCheck<30000)return;checking=true;const g=generation;try{const r=await client().rpc("ri_kol_intelligence_allowed");if(g!==generation)return;setAllowed(!r.error&&r.data===true);lastCheck=Date.now()}catch{if(g===generation)setAllowed(false)}finally{checking=false;if(g!==generation)void access(true)}}
 function button(txt,fn,kind=""){const b=el("button","ki-button "+kind,txt);b.type="button";b.onclick=fn;return b;}
 function tile(label,value){const d=el("div","ki-tile");d.append(el("small","",label),el("strong","",value));return d;}
-function detail(row){
- const d=el("details","ki-detail"),s=el("summary","","Wallet details");d.append(s);
- const grid=el("div","ki-grid");grid.append(tile("Buy / sell trades",fmt(row.buys)+" / "+fmt(row.sells)),tile("SOL balance",fmt(row.sol_balance)+" SOL"),tile("SOL value",usd(row.sol_value_usd)),tile("Last active",date(row.last_active)));d.append(grid);
- d.append(el("p","ki-muted",row.wallet_mention?"Exact wallet text found in X "+row.wallet_mention+"; this does not establish control.":"Public wallet attribution by Binance. X account was independently reached; control of this wallet is not independently proven."));
- d.append(el("p","ki-muted","X verified: "+date(row.x_verified_at)));
- const wal=el("div","ki-address");wal.append(external(row.wallet,"https://solscan.io/account/"+row.wallet));d.append(wal);
- const chain=row.onchain_evidence;
- if(chain){
-  const ev=el("div","ki-tokens");ev.append(el("strong","","Observed on-chain trades"),el("small","ki-muted",chain.coverage||"Stored finalized transactions only"));
-  const trades=(Array.isArray(chain.recent_trades)?chain.recent_trades:[]).filter(t=>CA.test(t.mint||"")&&/^[1-9A-HJ-NP-Za-km-z]{64,100}$/.test(t.signature||""));
-  ev.append(el("small","ki-muted",fmt(chain.observed_trade_count)+" recorded trade events · up to 6 shown"));
-  for(const t of trades){const r=el("div","ki-token");r.style.flexWrap="wrap";const token=scanner({contract:t.mint,symbol:short(t.mint)});const label=el("span","",String(t.side||"").toUpperCase()+" · "+date(t.block_time));r.append(token,label,external("Tx ↗","https://solscan.io/tx/"+t.signature));ev.append(r)}
-  if(!trades.length)ev.append(el("small","ki-muted","No finalized trades in our stored sample; not proof of no trading."));
-  const risks=(Array.isArray(chain.token_risk_events)?chain.token_risk_events:[]).filter(t=>CA.test(t.mint||""));
-  for(const t of risks){const r=el("div","ki-token");r.append(scanner({contract:t.mint,symbol:short(t.mint)}),el("span","",String(t.event_type||"").replaceAll("_"," ")+" · "+date(t.occurred_at)));ev.append(r)}
-  if(risks.length)ev.append(el("small","ki-muted","Token-level signals only. They do not establish misconduct by the wallet."));
-  const holdings=(Array.isArray(chain.fresh_holdings)?chain.fresh_holdings:[]).filter(t=>CA.test(t.mint||"")&&Number.isFinite(Date.parse(t.holding_checked_at))&&Date.now()-Date.parse(t.holding_checked_at)<86400000);
-  ev.append(el("strong","","Observed token holdings"));for(const t of holdings){const r=el("div","ki-token");r.append(scanner({contract:t.mint,symbol:short(t.mint)}),el("span","",fmt(t.current_amount)+" tokens · "+date(t.holding_checked_at)));ev.append(r)}
-  if(!holdings.length)ev.append(el("small","ki-muted","No fresh SPL holding snapshot available. Not treated as zero."));
-  d.append(ev);
+const deepCache=new Map();
+function tokenLink(t){return scanner({contract:t.mint,symbol:t.symbol||short(t.mint)})}
+function signatureLink(sig){return /^[1-9A-HJ-NP-Za-km-z]{64,100}$/.test(sig||"")?external("Transaction ↗","https://solscan.io/tx/"+sig):el("span","ki-muted","No transaction")}
+function renderDeep(host,data){
+ host.replaceChildren();
+ const checked=el("div","ki-meta");checked.append(el("small","ki-muted","Checked "+date(data.checked_at)),el("span",data.holdings_status==="complete"?"ki-valid":"ki-muted",data.holdings_status==="complete"?"✓ Balance check complete":data.holdings_status==="partial"?"Partial balance coverage":"Balance unavailable"));host.append(checked);
+ const holdings=el("section","ki-deep-section");holdings.append(el("h3","","Current holdings"));
+ const count=number(data.holdings_count);
+ const rows=(Array.isArray(data.holdings)?data.holdings:[]).filter(t=>CA.test(t.mint||"")&&number(t.amount)>0);
+ function holdingTable(items){
+  const table=el("div","ki-holdings");const header=el("div","ki-holding ki-holding-head");header.append(el("span","","Token"),el("span","","Balance"),el("span","","Est. value"));table.append(header);
+  for(const t of items){const line=el("div","ki-holding"),identity=el("div","");identity.append(tokenLink(t));if(t.name&&t.name!==t.symbol)identity.append(el("small","ki-muted",t.name));line.append(identity,el("span","",fmt(t.amount)),el("strong","",number(t.value_usd)===null?"N/A":usd(t.value_usd)));table.append(line)}return table;
  }
- const ts=(Array.isArray(row.top_tokens)?row.top_tokens:[]).filter(t=>CA.test(t.contract||""));if(ts.length){const p=el("div","ki-tokens");p.append(el("strong","","Top reported PnL tokens"));for(const t of ts){const a=el("div","ki-token");a.append(scanner(t),el("span","",usd(t.pnl_usd)));p.append(a)}d.append(p)}
- const h=(Array.isArray(row.pnl_history)?row.pnl_history:[]).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&number(x.pnl_usd)!==null);if(h.length>1){const block=el("div","ki-history");block.append(el("strong","","Daily realized PnL"),el("small","ki-muted",h[0].date+" – "+h[h.length-1].date));const bars=el("div","ki-bars");bars.setAttribute("role","img");bars.setAttribute("aria-label","Daily reported realized PnL chart");const m=Math.max(...h.map(x=>Math.abs(x.pnl_usd)),1);for(const x of h){const span=el("span",x.pnl_usd>=0?"ki-up":"ki-down");span.style.height=Math.max(2,Math.abs(x.pnl_usd)/m*100)+"%";span.title=x.date+": "+usd(x.pnl_usd);bars.append(span)}block.append(bars);d.append(block)}
- return d;
+ if(rows.length){
+  holdings.append(holdingTable(rows.slice(0,10)));
+  if(rows.length>10){const more=el("details","ki-more");more.append(el("summary","","Show "+(rows.length-10)+" more tokens"),holdingTable(rows.slice(10)));holdings.append(more);}
+  holdings.append(el("small","ki-muted","Showing "+rows.length+" of "+fmt(count)+" balances"+(rows.length<count?" · limited price coverage":"")));
+ }else holdings.append(el("p","ki-muted",count===0?(data.holdings_status==="complete"?"No token balances found.":"No balances in the partial response."):"Holdings unavailable."));
+ host.append(holdings);
+ const trades=el("section","ki-deep-section");trades.append(el("h3","","Recent buys & sells"),el("small","ki-muted","Last 24h · observed DEX swaps"));
+ const tradeRows=(data.recent_trades||[]).filter(t=>CA.test(t.mint||""));
+ for(const t of tradeRows){const r=el("div","ki-event");r.append(tokenLink(t),el("span",t.side==="buy"?"ki-valid":"ki-sell",String(t.side||"").toUpperCase()),el("span","ki-muted",date(t.trade_at)),signatureLink(t.signature));trades.append(r)}
+ if(!tradeRows.length)trades.append(el("p","ki-muted",data.trade_status==="unavailable"?"Trade source unavailable.":"No swaps found in available data."));host.append(trades);
+ const signals=el("section","ki-deep-section");signals.append(el("h3","","Similar-time purchases"),el("small","ki-muted","Same token bought within 5 minutes by different listed wallets."));
+ const matches=(data.peer_signals||[]).filter(t=>CA.test(t.mint||"")&&H.test(t.peer_handle||""));
+ for(const t of matches){const r=el("div","ki-event");r.append(tokenLink(t),external("@"+t.peer_handle,"https://x.com/"+t.peer_handle),el("strong","",fmt(t.seconds)+"s apart"),signatureLink(t.own_signature),signatureLink(t.peer_signature));signals.append(r)}
+ if(!matches.length)signals.append(el("p","ki-muted","No matches found in available data."));
+ signals.append(el("small","ki-muted","Wallet coverage: "+fmt(data.coverage_wallets)+" / "+fmt(data.coverage_total)+" · not proof of coordination."));host.append(signals);
+ const sources=el("details","ki-sources");sources.append(el("summary","","Sources & data limits"),el("p","ki-muted",data.source||"Solana RPC and stored finalized swaps"),el("p","ki-muted",fmt(data.priced_count)+" priced · "+fmt(data.unpriced_count)+" unpriced · "+fmt(data.quotes_scope)+" inspected for quotes. Values are estimates, not a complete portfolio valuation."),el("p","ki-muted","Finalized swaps are sampled; missing history does not prove no trading. Similar-time purchases do not prove coordination or common ownership."));if(data.live_trade_status&&data.live_trade_status!=="not needed")sources.append(el("p","ki-muted","Latest transaction sample: "+fmt(data.live_decoded)+" / "+fmt(data.live_signatures)+" decoded · "+data.live_trade_status));host.append(sources);
+}
+async function loadDeep(host,row,force=false){
+ const old=deepCache.get(row.wallet);if(!force&&old&&Date.now()-old.at<120000){renderDeep(host,old.data);return}
+ host.replaceChildren(el("p","ki-muted","Checking both Solana token programs and recent swaps…"));const g=generation;
+ try{const c=client();if(!c)throw Error();const result=await c.functions.invoke("ri-kol-intelligence",{body:{action:"wallet_detail",wallet:row.wallet}});if(g!==generation||!host.isConnected)return;if(result.error||result.data?.wallet!==row.wallet)throw Error();deepCache.set(row.wallet,{at:Date.now(),data:result.data});renderDeep(host,result.data)}
+ catch{if(host.isConnected&&g===generation)host.replaceChildren(el("p","ki-muted","Live wallet data unavailable. Try Refresh holdings."))}
+}
+function detail(row){
+ const d=el("details","ki-detail"),s=el("summary","","Holdings & recent activity");d.append(s);
+ const action=el("div","ki-meta"),live=el("div","ki-deep");action.append(el("strong","","Wallet deep scan"),button("Refresh",()=>void loadDeep(live,row,true)));d.append(action,live);
+ d.addEventListener("toggle",()=>{if(d.open&&!live.childElementCount)void loadDeep(live,row)});
+ const more=el("details","ki-sources");more.append(el("summary","","Wallet attribution"),el("p","ki-muted",row.wallet_mention?"Exact wallet text found on X; wallet control not independently proven.":"Public wallet attribution by Binance. X existence checked, wallet control not proven."),external("View wallet on Solscan","https://solscan.io/account/"+row.wallet));d.append(more);return d;
 }
 function render(host,snap,showAdmin){
- const state=viewState.get(host)||{page:1,sort:"trades"};viewState.set(host,state);host.replaceChildren();
+ const state=viewState.get(host)||{page:1,sort:"pnl"};viewState.set(host,state);host.replaceChildren();
  const data=(Array.isArray(snap?.items)?snap.items:[]).filter(r=>CA.test(r.wallet||"")&&H.test(r.handle||"")&&r.x_url==="https://x.com/"+r.handle&&Number.isFinite(Date.parse(r.x_verified_at))&&Date.now()-Date.parse(r.x_verified_at)<86400000);
- const header=el("div","ki-hero");header.append(el("div","ki-kicker","ON-CHAIN INTELLIGENCE"),el("h2","","KOL Intelligence"),el("p","","Explore public trader activity and inspect independently checked X profiles."));
- const stats=el("div","ki-grid");stats.append(tile("Checked wallet entries",data.length+" / 30"),tile("Wallet candidates",fmt(snap?.stats?.candidates)),tile("Reported trades",data.length&&data.every(x=>number(x.trade_count)!==null)?fmt(data.reduce((sum,r)=>sum+Number(r.trade_count),0)):"—"));header.append(stats);host.append(header);
- const meta=el("div","ki-meta");meta.append(el("span","ki-muted","Updated: "+date(snap?.updated_at)+(snap?.status==="refreshing"?" · Refresh in progress":snap?.status==="source_unavailable"?" · Source temporarily unavailable":"")),el("span","ki-muted","Binance Web3 · verified X lookup · 6h refresh"));host.append(meta);
- const sort=el("select","ki-select");for(const [v,t] of [["trades","Most trades"],["volume","Highest volume"],["pnl","Realized PnL"]]){const o=el("option","",t);o.value=v;sort.append(o)}sort.value=state.sort;sort.onchange=()=>{state.sort=sort.value;state.page=1;render(host,snap,showAdmin)};
+ const header=el("div","ki-hero");header.append(el("h2","","KOL Intelligence"),el("p","","Explore current holdings, recent trades and similar-time purchases."));
+ header.append(el("small","ki-muted",data.length+" checked profiles"));host.append(header);
+ const meta=el("div","ki-meta");meta.append(el("span","ki-muted","Updated: "+date(snap?.updated_at)+(snap?.status==="refreshing"?" · Refresh in progress":snap?.status==="source_unavailable"?" · Source temporarily unavailable":"")),el("span","ki-muted","Public profile check"));host.append(meta);
+ const sort=el("select","ki-select");for(const [v,t] of [["pnl","Realized PnL"],["win","Win rate"],["active","Last active"]]){const o=el("option","",t);o.value=v;sort.append(o)}sort.value=state.sort;sort.onchange=()=>{state.sort=sort.value;state.page=1;render(host,snap,showAdmin)};
  const top=el("div","ki-meta");top.append(el("strong","","Ranked public profiles"),sort);host.append(top);
- const k={trades:"trade_count",volume:"volume_usd",pnl:"realized_pnl_usd"}[state.sort];data.sort((a,b)=>(number(b[k])??-Infinity)-(number(a[k])??-Infinity));
+ const k={win:"win_rate",pnl:"realized_pnl_usd",active:"last_active"}[state.sort];const rank=r=>state.sort==="active"?(Number.isFinite(Date.parse(r[k]))?Date.parse(r[k]):-Infinity):(number(r[k])??-Infinity);data.sort((a,b)=>rank(b)-rank(a));
  if(!data.length){host.append(el("div","ki-empty",snap?.status==="refreshing"?"Checking public profiles…":"No currently verified profiles available."));return}
  const pages=Math.ceil(data.length/15);state.page=Math.max(1,Math.min(state.page,pages));const list=el("div","ki-list");
  for(const [j,r] of data.slice((state.page-1)*15,state.page*15).entries()){
- const card=el("article","ki-card"),who=el("div","ki-who"),rank=el("span","ki-rank",String((state.page-1)*15+j+1).padStart(2,"0")),ident=el("div","");ident.append(external("@"+r.handle,r.x_url),el("small","ki-muted",r.name===r.handle?"":r.name||""),external(short(r.wallet),"https://solscan.io/account/"+r.wallet),el("span","ki-valid","✓ X checked"));who.append(rank,ident);card.append(who);
- const metrics=el("div","ki-card-metrics");metrics.append(tile("Trades",fmt(r.trade_count)),tile("PnL-counted tokens",fmt(r.tokens)),tile("Volume",usd(r.volume_usd)),tile("Realized PnL",usd(r.realized_pnl_usd)),tile("Win rate",number(r.win_rate)===null?"—":fmt(r.win_rate)+"%"));card.append(metrics,detail(r));list.append(card);
+ const card=el("article","ki-card"),who=el("div","ki-who"),rank=el("span","ki-rank",String((state.page-1)*15+j+1).padStart(2,"0")),ident=el("div","");ident.append(external("@"+r.handle,r.x_url),external(short(r.wallet),"https://solscan.io/account/"+r.wallet),el("span","ki-valid","✓ X checked"));who.append(rank,ident);card.append(who);
+ const metrics=el("div","ki-card-metrics");metrics.append(tile("Realized PnL",usd(r.realized_pnl_usd)),tile("Win rate",number(r.win_rate)===null?"—":fmt(r.win_rate)+"%"),tile("Last active",date(r.last_active)));card.append(metrics,detail(r));list.append(card);
  }
  host.append(list);const foot=el("div","ki-meta");const prev=button("Previous",()=>{state.page--;render(host,snap,showAdmin)}),next=button("Next",()=>{state.page++;render(host,snap,showAdmin)});prev.disabled=state.page===1;next.disabled=state.page===pages;foot.append(el("span","ki-muted",state.page+" / "+pages+" · "+data.length+" profiles"),prev,next);host.append(foot);
- host.append(el("p","ki-muted","Ranked within the provider sample, not all Solana wallets. "+(snap?.stats?.window||"Aggregate period unconfirmed.")+" Public wallet attribution is not proof of personal ownership, investment quality or endorsement."));
+ const source=el("details","ki-sources");source.append(el("summary","","Sources & ranking"),el("p","ki-muted","Binance Web3 · checked X profiles · "+(snap?.stats?.window||"Aggregate period unconfirmed.")+". Ranked within the provider sample. Public wallet attribution is not proof of wallet control or endorsement."));host.append(source);
 }
-async function load(host,admin=false){const c=client();if(!c||!host?.isConnected)return;const g=generation;try{const r=await c.from("ri_kol_intelligence_snapshot").select("items,stats,updated_at,status").eq("id",true).maybeSingle();if(g!==generation||!host.isConnected)return;if(r.error||!r.data){host.replaceChildren(el("p","ki-muted","KOL Intelligence is unavailable or access is restricted."));return}render(host,r.data,admin)}catch{if(host.isConnected)host.replaceChildren(el("p","ki-muted","Unable to load KOL Intelligence."))}}
+async function load(host,admin=false){const c=client();if(!c||!host?.isConnected||host.querySelector(".ki-detail[open]"))return;const g=generation;try{const r=await c.from("ri_kol_intelligence_snapshot").select("items,stats,updated_at,status").eq("id",true).maybeSingle();if(g!==generation||!host.isConnected)return;if(r.error||!r.data){host.replaceChildren(el("p","ki-muted","KOL Intelligence is unavailable or access is restricted."));return}render(host,r.data,admin)}catch{if(host.isConnected)host.replaceChildren(el("p","ki-muted","Unable to load KOL Intelligence."))}}
 function mount(root){if(!allowed)return;const panel=el("section","ki-shell");panel.id="riKolIntelligence";publicPanel=panel;root.append(panel);panel.append(el("p","ki-muted","Loading KOL Intelligence…"));void load(panel)}
 async function adminMount(){
  const c=window.BAGVYR_ADMIN_CLIENT,host=document.getElementById("kolIntelligenceContent"),mode=document.getElementById("kolIntelligenceMode"),status=document.getElementById("kolIntelligenceStatus"),save=document.getElementById("kolIntelligenceSave"),refresh=document.getElementById("kolIntelligenceRefresh");if(!c||!host||host.dataset.ready)return;
@@ -73,7 +90,7 @@ async function adminMount(){
 window.RI_KOL={allowed:()=>allowed,mount};
 document.addEventListener("bagvyr:admin-section",e=>{if(e.detail?.section==="kol-intelligence"){void adminMount();const h=document.getElementById("kolIntelligenceContent");if(h?.dataset.ready)void load(h,true)}});
 window.addEventListener("bagvyr-admin-ready",()=>void adminMount());
-const invalidate=()=>{generation++;lastCheck=0;setAllowed(false);void access(true)};
+const invalidate=()=>{deepCache.clear();generation++;lastCheck=0;setAllowed(false);void access(true)};
 document.addEventListener("ri:account-change",invalidate);document.addEventListener("ri:premium-change",invalidate);
 window.addEventListener("hashchange",()=>{if(location.hash==="#trending")void access(true)});
 setInterval(()=>{if(document.hidden)return;if(location.hash==="#trending"){void access();if(allowed&&publicPanel?.isConnected)void load(publicPanel)}const section=document.getElementById("kolIntelligenceSection"),h=document.getElementById("kolIntelligenceContent");if(section&&!section.hidden&&h?.dataset.ready)void load(h,true);},60000);
