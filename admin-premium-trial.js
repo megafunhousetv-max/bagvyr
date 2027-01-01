@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   let client, panel, minutes, button, status, countdown, busy = false, trial = null;
-  let deadline = 0, version = 0, pollAt = 0;
+  let deadline = 0, version = 0, pollAt = 0, workerReady = false;
   const section = document.getElementById("premiumSection");
   if (!section) return;
   const css = document.createElement("style");
@@ -44,9 +44,9 @@
     const sec=Math.max(0,Math.ceil((deadline-Date.now())/1000));
     panel.dataset.active=String(active);
     minutes.disabled=busy||active;
-    button.disabled=busy||(!active&&trial.active);
+    button.disabled=busy||(!active&&(trial.active||!workerReady));
     button.textContent=active?"Stop free Premium":"Enable free Premium";
-    status.textContent=active?"ACTIVE · Ends automatically":trial.active?"Expired · Checking status…":"OFF · Normal Premium rules";
+    status.textContent=active?"ACTIVE · Ends automatically":trial.active?"Expired · Checking status…":workerReady?"OFF · Normal Premium rules":"OFF · Waiting for server deployment";
     const p=n=>String(n).padStart(2,"0");
     countdown.textContent=active? p(Math.floor(sec/3600))+":"+p(Math.floor(sec/60)%60)+":"+p(sec%60):"";
     if(!active&&trial.active&&!busy&&Date.now()>=pollAt){void load();}
@@ -66,7 +66,8 @@
     busy=true;
     button.disabled=true;
     try{
-      const {data,error}=await client.rpc("ri_admin_premium_trial",{});
+      const [{data,error},api]=await Promise.all([client.rpc("ri_admin_premium_trial",{}),fetch("https://bagvyr-api.megafunhousetv.workers.dev/api/premium/status",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]);
+      workerReady=api?.promo_guest_ready===true;
       if(n!==version)return;
       if(error)throw error;
       accept(data);
