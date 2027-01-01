@@ -23,7 +23,8 @@
   const idPattern = /^[\w-]{11}$/;
   const names = { views: 'Views', engagedViews: 'Engaged views', subscribersGained: 'Subs gained' };
   const refreshAge = 5 * 60 * 1000;
-  let owner, data, page = 1, generation = 0, pending, detailsPending, loadedAt = 0;
+  const snapshotAge = 2 * 60 * 1000;
+  let owner, data, page = 1, generation = 0, pending, detailsPending, loadedAt = 0, snapshotAt = 0;
 
   panel.innerHTML = `
 <style>
@@ -64,6 +65,8 @@
 #youtubeSection .yt-side{display:grid;gap:12px;align-content:start}
 #youtubeSection .yt-muted,#youtubeSection small{color:var(--muted);font-size:.84em}
 #youtubeSection #ytMessage{min-height:1.4em;margin-top:8px}
+#youtubeSection .yt-group-head{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#youtubeSection .yt-group-head h2{font-size:15px;color:var(--gold)}
 #youtubeSection .yt-chart{width:100%;height:auto;min-height:150px;display:block;margin:10px 0}
 #youtubeSection .yt-slot{
   display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;
@@ -114,6 +117,9 @@
 </div>
 
 <p id="ytMessage" role="status" class="yt-muted"></p>
+<div class="yt-group-head"><h2>Channel totals · all time</h2><small id="ytSnapshotDate"></small></div>
+<div id="ytSnapshot" class="yt-metrics"></div>
+<div class="yt-group-head"><h2 id="ytPeriodTitle">Analytics · selected period</h2><small id="ytPeriodDate"></small></div>
 <div id="ytMetrics" class="yt-metrics"></div>
 
 <div class="yt-grid">
@@ -161,7 +167,7 @@
       </select>
     </div>
   </div>
-  <p class="yt-muted yt-table-note">Totals are the latest available YouTube video counts. Period metrics use the selected Analytics window and may arrive later. — means unavailable, not zero.</p>
+  <p class="yt-muted yt-table-note">Total views, likes and comments refresh automatically while this panel is open. Analytics metrics may lag by several days; — means not reported, not zero.</p>
   <div class="yt-scroll">
     <table>
       <thead><tr>
@@ -277,6 +283,18 @@
   }
 
   function render() {
+    const c = data?.channelStats ?? {};
+    const published = (data?.videos ?? []).filter(v => v.status === 'Published');
+    const latest = published.reduce((best, v) => !best || String(v.publishedAt) > String(best.publishedAt) ? v : best, null);
+    $('ytSnapshot').innerHTML = card('Total channel views', number(c.views)) +
+      card('Subscribers', number(c.subscribers)) +
+      card('Published videos', number(c.publicVideos)) +
+      card('Newest video views', number(latest?.lifetime?.views));
+    $('ytSnapshotDate').textContent = snapshotAt ? 'Fetched: ' + clock(snapshotAt) : '';
+    $('ytPeriodTitle').textContent = data?.scope === 'channel' ? 'Channel analytics · selected period' : 'Shorts analytics · selected period';
+    $('ytPeriodDate').textContent = data?.startDate && data?.latestReportDate
+      ? 'Reported ' + data.startDate + ' – ' + data.latestReportDate
+      : data ? 'No confirmed reporting date' : '';
     const t = data?.totals ?? {};
     const net = t.subscribersGained == null || t.subscribersLost == null
       ? null : t.subscribersGained - t.subscribersLost;
@@ -307,13 +325,16 @@
       .sort((a, b) => b.period.views - a.period.views);
 
     const topShort = ranked.find(v => v.isShort);
-    const best = topShort ?? ranked[0];
-    $('ytTopTitle').textContent = topShort ? 'Top Short · period' : 'Top video · period';
+    const fallback = published.filter(v => v.lifetime?.views != null)
+      .sort((a,b) => sortMetric(b,'views') - sortMetric(a,'views'));
+    const best = topShort ?? ranked[0] ?? fallback.find(v => v.isShort) ?? fallback[0];
+    const byPeriod = ranked.includes(best);
+    $('ytTopTitle').textContent = (best?.isShort ? 'Top Short' : 'Top video') + (byPeriod ? ' · reported period' : ' · all time');
 
     $('ytTop').innerHTML = best
       ? `<button class="yt-video yt-plain" type="button" data-video="${escape(best.id)}">
           ${thumbnail(best.thumbnail)}<span><strong>${escape(best.title)}</strong><br>
-          <small>${number(best.period.views)} views · ${percent(best.period.averageViewPercentage)} avg. viewed</small></span>
+          <small>${byPeriod ? number(best.period?.views) + ' period views · ' + percent(best.period?.averageViewPercentage) + ' avg. viewed' : number(best.lifetime?.views) + ' total views'}</small></span>
         </button>`
       : empty('No ranked Short in this period.');
 
@@ -344,7 +365,7 @@
     return result;
   }
 
-  async function load(keepExisting = false) {
+  async function load(keepExisting = false, snapshotOnly = false) {
     if (!owner || panel.hidden) return;
     const current = ++generation;
     pending?.abort();
@@ -355,27 +376,42 @@
     if (keepExisting !== true || !data) {
       data = null;
       loadedAt = 0;
+      snapshotAt = 0;
       page = 1;
       render();
     }
-    $('ytMessage').textContent = 'Loading YouTube…';
+    $('ytMessage').textContent = snapshotOnly ? 'Updating current counts…' : 'Loading YouTube…';
     $('ytRefresh').disabled = true;
 
     try {
-      const result = await request({}, pending.signal);
+      const result = await request(snapshotOnly ? { mode: 'snapshot' } : {}, pending.signal);
       if (current !== generation) return;
-      data = result;
-      loadedAt = Date.now();
+      if (snapshotOnly) {
+        if (!result.snapshotOnly || !data) throw new Error('Current counts unavailable.');
+        const previous = new Map((data.videos ?? []).map(v => [v.id,v]));
+        data = { ...data, channelStats: result.channelStats,
+          videos: result.videos.map(v => ({
+            ...v, period: previous.get(v.id)?.period ?? null,
+            isShort: v.isShort || !!previous.get(v.id)?.isShort
+          })),
+          slots: result.slots, date: result.date, batchCreatedAt: result.batchCreatedAt
+        };
+      } else {
+        data = result;
+        loadedAt = Date.now();
+      }
+      snapshotAt = Date.now();
       render();
-      const notice = result.scope === 'channel'
-        ? 'Overview: all channel videos. A separate Shorts report is unavailable for this period.'
-        : result.analyticsAvailable
+      const notice = data.scope === 'channel'
+        ? 'Analytics overview: entire channel (Shorts-only report unavailable).'
+        : data.analyticsAvailable
           ? 'Analytics reports may arrive with a delay.'
           : 'Some Analytics reports are unavailable.';
-      $('ytMessage').textContent = notice + ' Last fetched: ' + clock(loadedAt) + '.';
+      $('ytMessage').textContent = notice + ' Current counts auto-refresh every 2 min; ' +
+        'Last fetched: ' + clock(snapshotAt) + '. Analytics fetched: ' + clock(loadedAt) + '.';
     } catch (error) {
       if (current === generation) $('ytMessage').textContent = error.message +
-        (data && loadedAt ? ' Showing previous data from ' + clock(loadedAt) + '.' : '');
+        (data && loadedAt ? ' Showing previous data from ' + clock(snapshotAt || loadedAt) + '.' : '');
     } finally {
       if (current === generation) $('ytRefresh').disabled = false;
     }
@@ -443,9 +479,9 @@
   });
 
   function refreshIfStale() {
-    if (owner && !panel.hidden && !document.hidden && !$('ytDialog').open &&
-        !$('ytRefresh').disabled && (!data || Date.now() - loadedAt >= refreshAge)) {
-      void load(!!data);
+    if (owner && !panel.hidden && !document.hidden && !$('ytDialog').open && !$('ytRefresh').disabled) {
+      if (!data || Date.now() - loadedAt >= refreshAge) void load(!!data);
+      else if (Date.now() - snapshotAt >= snapshotAge) void load(true, true);
     }
   }
 
@@ -453,7 +489,7 @@
     if (event.detail.section === 'youtube') refreshIfStale();
   });
   document.addEventListener('visibilitychange', refreshIfStale);
-  setInterval(() => { if (data) refreshIfStale(); }, 60000);
+  setInterval(refreshIfStale, 30000);
 
   function bind() {
     const client = window.BAGVYR_ADMIN_CLIENT;
@@ -468,6 +504,7 @@
       if ($('ytDialog').open) $('ytDialog').close();
       data = null;
       loadedAt = 0;
+      snapshotAt = 0;
       page = 1;
       $('ytMessage').textContent = '';
       $('ytRefresh').disabled = false;
