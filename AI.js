@@ -1244,6 +1244,7 @@ function riiAnswer(target, text) {
 }
 
 function bubble(role, text, sources) {
+  if(role==="user")text=String(text).split("\n\n[RI LIVE MARKET FACTS]")[0];
   const message = document.createElement("div");
 
   message.className = "rii-message" + (
@@ -1305,7 +1306,7 @@ const suggestions = selected.context
       "Analyze a Solana token",
       "Verify a project website (Premium)",
       "Check a public X profile",
-      "Explain the RugInspect risk score"
+      "What are the latest Solana memecoin trends?"
     ];
 
     for (const text of suggestions) {
@@ -1459,6 +1460,20 @@ input.addEventListener("keydown", event => {
   }
 });
 
+const marketContextMarker="\n\n[RI LIVE MARKET FACTS]";
+function isMarketQuestion(q){
+ return /\b(solana|memecoins?|meme coins?|crypto)\b/i.test(q)&&/\b(trend\w*|hot|latest|popular|market activity|moving)\b/i.test(q)&&!/https?:|@[a-z0-9_]+|[1-9A-HJ-NP-Za-km-z]{32,44}/i.test(q)&&!/\b(only on X|only on Twitter|on X only)\b/i.test(q);
+}
+async function liveMarketContext(q){
+ if(q.length>450||!isMarketQuestion(q)||guest()||!client())return null;
+ try{const r=await client().functions.invoke("ri-rii-market-brief",{body:{}});const d=r.data;
+ if(r.error||!Array.isArray(d?.rows)||!d.rows.length||!Number.isFinite(Date.parse(d.checked_at))||Date.now()-Date.parse(d.checked_at)>120000)return null;
+ const all=d.rows.filter(x=>mint.test(x.ca)&&Number.isFinite(x.mc)&&Number.isFinite(x.volume_1h)&&Number.isFinite(x.liquidity)&&Number.isFinite(x.buys_1h)&&Number.isFinite(x.sells_1h));
+ if(!all.length)return null;
+ const facts=all.slice(0,4).map(x=>String(x.symbol||"").replace(/[^a-zA-Z0-9._-]/g,"").slice(0,18)+" "+x.ca+" MC $"+Math.round(x.mc)+", 1h volume $"+Math.round(x.volume_1h)+", liquidity $"+Math.round(x.liquidity)+", 1h swaps "+(x.buys_1h+x.sells_1h)).join("; ");
+ return {text:marketContextMarker+" "+d.checked_at+"; "+facts+". Ranked by 1h swaps within "+Number(d.quoted)+" quoted pools' tokens, not X or meme confirmation. Use as market observations only; if X unavailable say so. Source: https://dexscreener.com/solana",sources:[{tool:"Live sampled Solana market",status:"partial",retrieved_at:d.checked_at,links:all.map(x=>({title:"DEX "+x.symbol,url:"https://dexscreener.com/solana/"+(mint.test(x.pair||"")?x.pair:x.ca)}))}]};
+ }catch{return null}
+}
 form.addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -1496,7 +1511,7 @@ form.addEventListener("submit", async event => {
           : undefined
       };
 
-  retry = { key, body };
+  if(retry?.key!==key)retry = { key, body };
   busy = true;
   error.textContent = "";
 
@@ -1521,11 +1536,12 @@ input.focus();
   log.scrollTop = log.scrollHeight;
 
   try {
-    const result = await api(
-      "/chat",
-      "POST",
-      body
-    );
+    const market = Object.hasOwn(retry,"market")?retry.market:await liveMarketContext(text);
+    if(version!==epoch)return;
+    retry.market=market;
+    const requestBody=market&&body.text.length+market.text.length<=1450?{...body,text:body.text+market.text}:body;
+    const result = await api("/chat","POST",requestBody);
+    if(requestBody!==body)result.sources=[...(Array.isArray(result.sources)?result.sources:[]),...market.sources];
 
     if (version !== epoch) return;
 
@@ -1993,3 +2009,4 @@ if (
 }
 
 })();
+
