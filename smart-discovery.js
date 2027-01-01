@@ -15,7 +15,7 @@ const ageText=v=>v===null?"—":v<1?Math.floor(v*24)+"h":v.toFixed(v<10?1:0)+"d"
 const fresh=(v,max)=>timestamp(v)!==null&&Date.now()-Date.parse(v)>=-10000&&Date.now()-Date.parse(v)<=max;
 const safeImg=v=>{try{const u=new URL(v);return u.protocol==="https:"?u.href:null;}catch{return null;}};
 const inputValue=(key,fallback)=>n(filters[key])??fallback;
-function accessChanged(value,isAdmin){const changed=allowed!==value||admin!==isAdmin;allowed=value;admin=isAdmin;if(!value){snapshot=null;loadedAt=0;queue=false;view="auto";panel=null;}if(changed){document.dispatchEvent(new Event("ri:discovery-access"));if(value&&location.hash==="#trending")void load(false,true);}}
+function accessChanged(value,isAdmin){const changed=allowed!==value||admin!==isAdmin;allowed=value;admin=isAdmin;if(!value){snapshot=null;loadedAt=0;queue=false;view="auto";if(panel)panel.replaceChildren();panel=null;}if(changed){document.dispatchEvent(new Event("ri:discovery-access"));if(value&&location.hash==="#trending")void load(false,true);}}
 async function checkAccess(force=false){
  if(accessLoading||!force&&Date.now()-accessAt<30000)return;
  const client=window.RI_ACCOUNT_CLIENT;if(!client){accessChanged(false,false);return;}
@@ -23,12 +23,12 @@ async function checkAccess(force=false){
  try{
  const sess=await client.auth.getSession();const uid=sess.data?.session?.user?.id;
  if(version!==accessVersion)return;
- if(!uid){userId=null;accessChanged(false,false);return;}
- if(userId!==uid){userId=uid;snapshot=null;queue=false;view="auto";loadedAt=0;}
- const [config,access]=await Promise.all([client.from("ri_smart_discovery_config").select("premium_enabled,collection_enabled").eq("id",true).maybeSingle(),client.rpc("ri_premium_access")]);
+ const identity=uid??"guest";
+ if(userId!==identity){userId=identity;snapshot=null;queue=false;view="auto";loadedAt=0;}
+ const access=await client.rpc("ri_smart_discovery_access");
  if(version!==accessVersion)return;
- if(config.error||access.error||!config.data||!access.data){accessChanged(false,false);return;}
- const a=access.data;accessChanged(a.is_admin===true||config.data.premium_enabled===true&&a.premium_active===true,a.is_admin===true);accessAt=Date.now();
+ if(access.error||!access.data){accessChanged(false,false);return;}
+ const a=access.data;accessChanged(a.allowed===true,a.is_admin===true);accessAt=Date.now();
  }catch{if(version===accessVersion)accessChanged(false,false);}finally{accessLoading=false;if(version!==accessVersion)void checkAccess(true);}
 }
 function active(){return allowed&&panel?.isConnected&&location.hash==="#trending"&&!document.hidden&&!document.getElementById("trendingRoot")?.classList.contains("ri-showing-smart-money");}
