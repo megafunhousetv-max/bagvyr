@@ -6,6 +6,8 @@ const el=(tag,cls="",value)=>{const e=document.createElement(tag);if(cls)e.class
 const number=(v)=>v===null||v===undefined||v===""||!Number.isFinite(Number(v))?null:Number(v);
 const fmt=(v)=>number(v)===null?"—":new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(v));
 const usd=(v)=>number(v)===null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2}).format(Number(v));
+const balanceFmt=v=>{const n=number(v);return n===null?"—":n>0&&n<1e-8?"<0.00000001":new Intl.NumberFormat("en-US",{maximumFractionDigits:n>0&&n<1?8:2}).format(n)};
+const holdingValue=v=>{const n=number(v);return n===null?"N/A":n>0&&n<.01?"<$0.01":usd(n)};
 const date=(v)=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString("en-GB"):"—";
 const short=(v)=>CA.test(v||"")?v.slice(0,6)+"…"+v.slice(-5):"—";
 const external=(txt,href)=>{const a=el("a","ki-link",txt);a.href=href;a.target="_blank";a.rel="noopener noreferrer";return a;};
@@ -28,23 +30,23 @@ function renderDeep(host,data){
  const rows=(Array.isArray(data.holdings)?data.holdings:[]).filter(t=>CA.test(t.mint||"")&&number(t.amount)>0);
  function holdingTable(items){
   const table=el("div","ki-holdings");const header=el("div","ki-holding ki-holding-head");header.append(el("span","","Token"),el("span","","Balance"),el("span","","Est. value"));table.append(header);
-  for(const t of items){const line=el("div","ki-holding"),identity=el("div","");identity.append(tokenLink(t));if(t.name&&t.name!==t.symbol)identity.append(el("small","ki-muted",t.name));line.append(identity,el("span","",fmt(t.amount)),el("strong","",number(t.value_usd)===null?"N/A":usd(t.value_usd)));table.append(line)}return table;
+  for(const t of items){const line=el("div","ki-holding"),identity=el("div","");identity.append(tokenLink(t));if(t.name&&t.name!==t.symbol)identity.append(el("small","ki-muted",t.name));line.append(identity,el("span","",balanceFmt(t.amount)),el("strong","",holdingValue(t.value_usd)));table.append(line)}return table;
  }
  if(rows.length){
   holdings.append(holdingTable(rows.slice(0,10)));
   if(rows.length>10){const more=el("details","ki-more");more.append(el("summary","","Show "+(rows.length-10)+" more tokens"),holdingTable(rows.slice(10)));holdings.append(more);}
-  holdings.append(el("small","ki-muted","Showing "+rows.length+" of "+fmt(count)+" balances"+(rows.length<count?" · limited price coverage":"")));
+  holdings.append(el("small","ki-muted",rows.length+" of "+fmt(count)+" balances available in list"+(rows.length<count?" · limited price coverage":"")));
  }else holdings.append(el("p","ki-muted",count===0?(data.holdings_status==="complete"?"No token balances found.":"No balances in the partial response."):"Holdings unavailable."));
  host.append(holdings);
  const trades=el("section","ki-deep-section");trades.append(el("h3","","Recent buys & sells"),el("small","ki-muted","Last 24h · observed DEX swaps"));
  const tradeRows=(data.recent_trades||[]).filter(t=>CA.test(t.mint||""));
  for(const t of tradeRows){const r=el("div","ki-event");r.append(tokenLink(t),el("span",t.side==="buy"?"ki-valid":"ki-sell",String(t.side||"").toUpperCase()),el("span","ki-muted",date(t.trade_at)),signatureLink(t.signature));trades.append(r)}
  if(!tradeRows.length)trades.append(el("p","ki-muted",data.trade_status==="unavailable"?"Trade source unavailable.":"No swaps found in available data."));host.append(trades);
- const signals=el("section","ki-deep-section");signals.append(el("h3","","Similar-time purchases"),el("small","ki-muted","Same token bought within 5 minutes by different listed wallets."));
+ const signals=el("section","ki-deep-section");signals.append(el("h3","","Similar-time purchases"),el("small","ki-muted","Same token bought within 5 minutes by different listed wallets. Not proof of coordination."));
  const matches=(data.peer_signals||[]).filter(t=>CA.test(t.mint||"")&&H.test(t.peer_handle||""));
  for(const t of matches){const r=el("div","ki-event");r.append(tokenLink(t),external("@"+t.peer_handle,"https://x.com/"+t.peer_handle),el("strong","",fmt(t.seconds)+"s apart"),signatureLink(t.own_signature),signatureLink(t.peer_signature));signals.append(r)}
  if(!matches.length)signals.append(el("p","ki-muted","No matches found in available data."));
- signals.append(el("small","ki-muted","Wallet coverage: "+fmt(data.coverage_wallets)+" / "+fmt(data.coverage_total)+" · not proof of coordination."));host.append(signals);
+ signals.append(el("small","ki-muted","Recently checked wallets: "+fmt(data.coverage_wallets)+" / "+fmt(data.coverage_total)+" · sampled trades only."));host.append(signals);
  const sources=el("details","ki-sources");sources.append(el("summary","","Sources & data limits"),el("p","ki-muted",data.source||"Solana RPC and stored finalized swaps"),el("p","ki-muted",fmt(data.priced_count)+" priced · "+fmt(data.unpriced_count)+" unpriced · "+fmt(data.quotes_scope)+" inspected for quotes. Values are estimates, not a complete portfolio valuation."),el("p","ki-muted","Finalized swaps are sampled; missing history does not prove no trading. Similar-time purchases do not prove coordination or common ownership."));if(data.live_trade_status&&data.live_trade_status!=="not needed")sources.append(el("p","ki-muted","Latest transaction sample: "+fmt(data.live_decoded)+" / "+fmt(data.live_signatures)+" decoded · "+data.live_trade_status));host.append(sources);
 }
 async function loadDeep(host,row,force=false){
