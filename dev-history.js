@@ -758,7 +758,7 @@
   }
 
   async function autoStart(box, context, session) {
-    if (!session?.access_token || !valid(context.mint) || context.busy ||
+    if (!valid(context.mint) || context.busy ||
         context.autoChecking || context.data?.phase === "done") return;
     const controller = context.controller;
     const active = () => contexts.get(box) === context && box.isConnected && !controller.signal.aborted;
@@ -769,7 +769,7 @@
     try {
       const response = await fetch(new URL("/api/premium/status", API), {
         cache: "no-store",
-        headers: { Authorization: "Bearer " + session.access_token },
+        headers: session?.access_token ? { Authorization: "Bearer " + session.access_token } : {},
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
       });
       if (response.ok) {
@@ -798,6 +798,7 @@
     if (previous?.mint === mint) return;
     previous?.controller.abort();
     previous?.subscription?.unsubscribe();
+    if (previous?.accessWatcher) document.removeEventListener("ri:premium-change", previous.accessWatcher);
 
     const context = {
       mint,
@@ -810,6 +811,17 @@
 
     contexts.set(box, context);
     draw(box, context);
+    context.accessWatcher = async () => {
+      if (contexts.get(box) !== context || !box.isConnected) { document.removeEventListener("ri:premium-change", context.accessWatcher); return; }
+      const a = window.RI_PREMIUM?.getAccessState?.();
+      if (!a?.premium && !a?.admin) {
+        if (context.autoEligible) { context.controller.abort(); Object.assign(context,{controller:new AbortController(),busy:false,autoChecking:false,autoEligible:false,id:null,key:null,data:null,error:"",note:""}); draw(box,context); }
+        return;
+      }
+      if (context.autoEligible || context.busy || context.autoChecking) return;
+      try { await autoStart(box, context, (await client()?.auth.getSession())?.data?.session); } catch {}
+    };
+    document.addEventListener("ri:premium-change",context.accessWatcher);
 
     const watchAccount = () => {
       if (contexts.get(box) !== context || !box.isConnected) return;

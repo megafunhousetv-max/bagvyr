@@ -49,9 +49,6 @@
 
   async function loadPage(mint, cursor, limit, signal) {
     const session = (await getClient()?.auth.getSession())?.data?.session;
-    if (!session?.access_token) {
-      throw Object.assign(new Error("Sign in with a Premium account to view Dev Sold."), { locked: true });
-    }
 
     const url = new URL(API);
     url.searchParams.set("ca", mint);
@@ -59,7 +56,7 @@
     if (cursor) url.searchParams.set("cursor", cursor);
     const response = await fetch(url, {
       cache: "no-store",
-      headers: { Authorization: "Bearer " + session.access_token },
+      headers: session?.access_token ? { Authorization: "Bearer " + session.access_token } : {},
       signal: AbortSignal.any([signal, AbortSignal.timeout(26000)])
     });
     if (response.status === 401 || response.status === 403) {
@@ -133,6 +130,7 @@
     const dispose = () => {
       controller.abort();
       subscription?.unsubscribe();
+      document.removeEventListener("ri:premium-change", refreshAccess);
       root.remove();
     };
     mounted.set(anchor, { mint, root, dispose });
@@ -290,36 +288,41 @@
       if (!busy && userId && root.isConnected) void read(checked > 0 ? next : null);
     });
 
+    function updateAccess(session) {
+      if (!root.isConnected) { subscription?.unsubscribe(); document.removeEventListener("ri:premium-change", refreshAccess); return; }
+      const access = window.RI_PREMIUM?.getAccessState?.();
+      const entitled = access?.admin === true || access?.premium === true;
+      const identity = entitled ? session?.user?.id ?? "guest:premium-event" : null;
+      if (identity === userId) return;
+      userId = identity;
+      controller.abort();
+      controller = new AbortController();
+      busy = false; checked = 0; next = null; supply = null; walletSource = null;
+      records.clear(); usedCursors.clear();
+      q("retry").hidden = true; q("result").hidden = true;
+      root.querySelector("tbody").replaceChildren();
+      if (identity) void read();
+      else q("status").textContent = "Dev Sold is available with Premium.";
+    }
+
+    async function refreshAccess() {
+      if (!root.isConnected) { subscription?.unsubscribe(); document.removeEventListener("ri:premium-change", refreshAccess); return; }
+      try {
+        const session = (await getClient()?.auth.getSession())?.data?.session;
+        updateAccess(session);
+      } catch {
+        updateAccess(null);
+      }
+    }
+
     function start() {
       if (!root.isConnected) return;
+      document.addEventListener("ri:premium-change", refreshAccess);
       const auth = getClient()?.auth;
-      if (!auth) {
-        q("status").textContent = "Sign in with a Premium account to view Dev Sold.";
-        return;
-      }
-      subscription = auth.onAuthStateChange((event, session) => {
-        if (event === "TOKEN_REFRESHED") return;
-        // Run outside Supabase's auth callback before calling getSession.
-        setTimeout(() => {
-          if (!root.isConnected) {
-            subscription?.unsubscribe();
-            return;
-          }
-          const nextUser = session?.user?.id ?? null;
-          if (nextUser === userId) return;
-          userId = nextUser;
-          controller.abort();
-          controller = new AbortController();
-          busy = false;
-          q("retry").hidden = true;
-          next = null;
-          records.clear();
-          root.querySelector("tbody").replaceChildren();
-          q("result").hidden = true;
-          if (nextUser) void read();
-          else q("status").textContent = "Sign in with a Premium account to view Dev Sold.";
-        }, 0);
+      if (auth) subscription = auth.onAuthStateChange((event, session) => {
+        if (event !== "TOKEN_REFRESHED") setTimeout(() => updateAccess(session), 0);
       }).data.subscription;
+      void refreshAccess();
     }
 
     if (document.readyState === "loading") {
