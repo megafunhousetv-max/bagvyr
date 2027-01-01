@@ -492,7 +492,7 @@ function renderWebPremium() {
   $("raPremiumStatus").textContent = admin
     ? "Admin · Full access"
     : active
-      ? "Premium active"
+      ? (webPremium?.promo_active === true && !webPremium?.manual_premium ? "Premium trial active" : "Premium active")
       : webPremium
         ? "Premium required"
         : "Checking Premium…";
@@ -509,7 +509,7 @@ function renderWebPremium() {
     : webPremium?.manual_premium
       ? "Premium access was granted by an administrator."
       : active
-        ? "Your account meets the Premium requirements."
+        ? (webPremium?.promo_active === true ? "Temporary public Premium access is active." : "Your account meets the Premium requirements.")
         : notes[tokenAccessState] || "";
 
   $("raOpenPremium").hidden = !active;

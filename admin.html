@@ -4335,7 +4335,7 @@ aria-controls="premiumSection"
 >
 
   <h3 style="margin:0 0 18px">
-    Premium Telegram Bot
+    Premium Telegram Bot · Independent access
   </h3>
 
   <div style="
@@ -7474,7 +7474,7 @@ const fields = {
   </script>
 <script src="trend.js"></script>
 <script src="admin-ai-template.js"></script>
-<script src="premium.js?v=13"></script>
+<script src="premium.js?v=17"></script>
 <script src="dev-history.js?v=3"></script>
 <script src="lab.js?v=28"></script>
 <script src="early.js?v=8"></script>
@@ -7895,8 +7895,8 @@ const fields = {
       : "Enable Public Access";
 
     status.textContent = value
-      ? "ON · Premium Bot is public. Free Bot redirects."
-      : "OFF · Normal Premium verification is active.";
+      ? "ON · Independent public access. Free Bot redirects."
+      : "OFF · Independent public access is disabled. A global timed trial can still open the bot.";
 
     box.hidden = false;
 
@@ -8071,6 +8071,7 @@ const fields = {
 <script src="youtube.js?v=4" defer></script>
 <script src="AI.js?v=12" defer></script>
 <script src="admin-premium-design.js?v=2"></script>
+<script src="admin-premium-trial.js?v=1" defer></script>
 <script>
   (() => {
     const status = new URLSearchParams(location.search).get("x_oauth");

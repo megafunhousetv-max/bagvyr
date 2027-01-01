@@ -59,6 +59,7 @@ const keys = [
       );
 
     let flags = empty();
+    let promoTimer = null;
     let access = {};
 
     const accessKeys = [
@@ -1491,7 +1492,12 @@ async function refresh(
     );
 
     access = data.access;
-premiumStatusUnavailable = false;
+    clearTimeout(promoTimer);
+    const promoEnd = Date.parse(data.promo_until || "");
+    if (data.promo_active === true && Number.isFinite(promoEnd)) {
+      promoTimer = setTimeout(() => { void refresh(); }, Math.max(100, Math.min(2147483647, promoEnd - Date.now() + 150)));
+    }
+    premiumStatusUnavailable = false;
 
     verified =
       data.admin === true;
