@@ -36,7 +36,7 @@ function renderDeep(host,data){
  const trades=el("section","ki-deep-section");trades.append(el("h3","","Recent buys & sells"),el("p","ki-muted","Observed finalized DEX swaps · last 24h · up to 12 shown"));
  for(const t of (data.recent_trades||[]).filter(t=>CA.test(t.mint||""))){const r=el("div","ki-event");r.append(tokenLink(t),el("span",t.side==="buy"?"ki-valid":"ki-sell",String(t.side||"").toUpperCase()),el("span","ki-muted",date(t.trade_at)),signatureLink(t.signature));trades.append(r)}
  if(!data.recent_trades?.length)trades.append(el("p","ki-muted",data.trade_status==="unavailable"?"Trade source unavailable.":"No swaps in the stored sample; this is not full trading history."));
- host.append(trades);
+ if(data.live_trade_status&&data.live_trade_status!=="not needed")trades.append(el("small","ki-muted","Latest transaction sample: "+fmt(data.live_decoded)+" / "+fmt(data.live_signatures)+" decoded · "+data.live_trade_status));host.append(trades);
  const signals=el("section","ki-deep-section");signals.append(el("h3","","Similar-time purchases"),el("p","ki-muted","Same mint, different listed wallets, within 5 minutes. This alone does not prove coordination or common ownership."));
  for(const t of (data.peer_signals||[]).filter(t=>CA.test(t.mint||"")&&H.test(t.peer_handle||""))){const r=el("div","ki-event");r.append(tokenLink(t),external("@"+t.peer_handle,"https://x.com/"+t.peer_handle),el("strong","",fmt(t.seconds)+"s apart"),signatureLink(t.own_signature),signatureLink(t.peer_signature));signals.append(r)}
  if(!data.peer_signals?.length)signals.append(el("p","ki-muted","No matching purchases detected in the available sample."));
