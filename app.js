@@ -766,10 +766,58 @@ async function riRetryIncompleteScan(contract, original) {
   }
 }
 
-// Public SIR archive counts and independently verified on-chain sample, never estimated holdings.
-function riRenderSirOverview(data) {
+// Public SIR archive and verified on-chain aggregates. No additional scanner RPCs.
+let riSirUiJob = null;
+function riStartSirAmount(data) {
+  const ca = String(data?.contractAddress || data?.token?.contractAddress || "");
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(ca) ||
+      ca === "79QJMdZ7xhtfaBVhFBdEJTZJGjMLXWd6maVdZk6zkray") return;
+  if (riSirUiJob?.ca === ca && (!riSirUiJob.finishedAt || Date.now()-riSirUiJob.finishedAt < 10*60000)) return;
+  if (riSirUiJob) {
+    clearTimeout(riSirUiJob.timer);
+    riSirUiJob.controller?.abort();
+  }
+  const job = {ca, timer:null, controller:null, attempts:0};
+  riSirUiJob = job;
+  const active = () => riSirUiJob === job && state.currentContract === ca;
+  const step = async () => {
+    if (!active()) { if (riSirUiJob === job) riSirUiJob = null; return; }
+    if (++job.attempts > 100) { job.finishedAt=Date.now(); return; }
+    const controller = new AbortController();
+    job.controller = controller;
+    const timeout = setTimeout(() => controller.abort(), 75000);
+    let next = 120000;
+    try {
+      const url = new URL("/api/sir-airdrop", CONFIG.API_BASE);
+      url.searchParams.set("ca", ca);
+      const response = await fetch(url.href, {cache:"no-store", signal:controller.signal});
+      if (!response.ok) throw Error("SIR update unavailable");
+      const result = await response.json();
+      if (!active()) return;
+      if (result?.airdropAnalysis?.reported) {
+        const current = state.currentAnalysis;
+        if ((current?.contractAddress || current?.token?.contractAddress) === ca) {
+          current.airdropAnalysis = result.airdropAnalysis;
+          riRenderSirOverview(current, true);
+        } else {
+          riRenderSirOverview({...data, airdropAnalysis:result.airdropAnalysis}, true);
+        }
+      }
+      if (result.status === "not_confirmed") { job.finishedAt=Date.now(); return; }
+      if (result.status === "scan_required") next = 20000;
+      else if (result.status === "calculating" || result.status === "busy") next = 5000;
+      else if (result.status === "complete") next = 15*60000;
+      else if (result.status === "unavailable") next = 5*60000;
+    } catch { /* retain the last verified snapshot */ }
+    finally { clearTimeout(timeout); }
+    if (active()) job.timer = setTimeout(step,next);
+  };
+  job.timer = setTimeout(step,1500);
+}
+function riRenderSirOverview(data, skipPoll=false) {
   const card = document.getElementById("rsa-airdrop");
   if (!card) return;
+  if (!skipPoll) riStartSirAmount(data);
   const a = data?.airdropAnalysis;
   let source;
   try {
@@ -781,8 +829,8 @@ function riRenderSirOverview(data) {
   card.hidden = !visible;
   if (!visible) return;
   const count = value => {
-    const n = riHighlightNumber(value);
-    return n === null ? "—" : Math.round(n).toLocaleString("en-US");
+    const n = value === null || value === undefined ? NaN : Number(value);
+    return Number.isFinite(n) ? Math.round(n).toLocaleString("en-US") : "—";
   };
   const set = (key, value) => {
     const el = card.querySelector("[data-sir-" + key + "]");
@@ -792,8 +840,18 @@ function riRenderSirOverview(data) {
   const symbol = rawSymbol ? "$" + rawSymbol.replace(/^\$+/, "").slice(0, 24) : "Scanned token";
   set("token", symbol);
   set("total", count(a.reported.totalRecipients));
-  set("amount", "Unknown");
-  set("note", "SIR agents send this token to selected traders. The total share of supply sent is not published.");
+  const pct = a.airdropDistributedPercent;
+  const observed = a.observedDistributionPercent;
+  const verified = a.distributionMatched === true && typeof pct === "number" && Number.isFinite(pct) && pct >= 0;
+  const partial = !verified && typeof observed === "number" && Number.isFinite(observed) && observed >= 0;
+  const formatPct = n => n.toLocaleString("en-US", {minimumFractionDigits:2,maximumFractionDigits:n<0.01?6:2})+"%";
+  const progress = a.distributionStatus === "calculating" || a.distributionStatus === "retrying";
+  set("amount", verified ? formatPct(pct) : partial ? formatPct(observed)+" observed" : a.distributionStatus === "unavailable" ? "Unavailable" : "Calculating…");
+  const amount = typeof a.distributedTokens === "number" && Number.isFinite(a.distributedTokens) ? a.distributedTokens.toLocaleString("en-US",{maximumFractionDigits:6})+" tokens sent" : "";
+  const d = new Date(a.distributionAsOf || "");
+  const asOf = Number.isFinite(d.getTime()) ? d.toISOString().slice(0,16).replace("T"," ")+" UTC" : "";
+  const note = [amount, verified ? "Cumulative transfers · not current holdings" : partial ? "Partial transfer coverage · total not confirmed" : "Checking public blockchain transfers", asOf, progress && verified ? "Updating" : ""].filter(Boolean).join(" · ");
+  set("note", note);
   const link = card.querySelector("[data-sir-source]");
   if (link) link.href = source;
 }
