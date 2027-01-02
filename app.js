@@ -784,20 +784,33 @@ function riRenderSirOverview(data) {
     const n = riHighlightNumber(value);
     return n === null ? "—" : Math.round(n).toLocaleString("en-US");
   };
-  const n = riHighlightNumber(a.airdropDistributedPercent);
-  const p = n === null ? "—" : n > 0 && n < 0.000001 ? "Below 0.000001%" :
-    n.toLocaleString("en-US", {maximumFractionDigits:n < 0.01 ? 6 : 3}) + "%";
+  const index = a.indexed;
+  const percent = (value, lowerBound = false) => {
+    const n = riHighlightNumber(value);
+    if (n === null) return "Indexing…";
+    if (n > 0 && n < 0.000001) return "Below 0.000001%";
+    const digits = n < 0.01 ? 6 : 3;
+    const factor = 10 ** digits;
+    const displayed = lowerBound ? Math.floor(n * factor) / factor : n;
+    return (lowerBound ? "≥ " : "") + displayed.toLocaleString("en-US", {maximumFractionDigits:digits}) + "%";
+  };
   const set = (key, value) => {
     const el = card.querySelector("[data-sir-" + key + "]");
     if (el && el.textContent !== value) el.textContent = value;
   };
   set("total", count(a.reported?.totalRecipients));
   set("still", count(a.reported?.stillInfected));
-  set("verified", count(a.verifiedRecipients));
-  set("share", p);
-  set("note", a.adjustedNetworkCount > 0
-    ? "Only independently verified airdrop links are excluded. Distribution sample is not current holdings."
-    : "SIR-reported counts; on-chain sample only, not current holdings. Linked risk unchanged.");
+  set("verified", count(index?.recipients));
+  set("share", percent(index?.distributedPercent, true));
+  set("held", percent(index?.balancePercent));
+  const indexed = riHighlightNumber(index?.recipients);
+  const reported = riHighlightNumber(a.reported?.totalRecipients);
+  const coverage = indexed === null ? "Indexing transaction history…" :
+    count(indexed) + (reported === null ? " wallets indexed" : " / " + count(reported) + " reported recipients indexed") +
+    " · " + count(index?.accounts_checked) + " / " + count(index?.accounts) + " recipient accounts checked in the last 24h";
+  set("note", coverage + ". Account balances can include later buys. " + (a.adjustedNetworkCount > 0
+    ? "Only independently verified airdrop links excluded."
+    : "Linked risk unchanged."));
   const link = card.querySelector("[data-sir-source]");
   if (link) link.href = source;
 }

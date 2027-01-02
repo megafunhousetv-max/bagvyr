@@ -77,7 +77,8 @@
             <div><div><dt>Recipients · SIR reported</dt><dd><strong data-sir-total>—</strong></dd></div></div>
             <div><div><dt>Still infected · SIR reported</dt><dd><strong data-sir-still>—</strong></dd></div></div>
             <div><div><dt>Verified recipient wallets</dt><dd><strong data-sir-verified>—</strong></dd></div></div>
-            <div><div><dt>Supply airdropped · verified sample</dt><dd><strong data-sir-share>—</strong></dd></div></div>
+            <div><div><dt>Distributed supply · verified</dt><dd><strong data-sir-share>—</strong></dd></div></div>
+            <div><div><dt>Observed recipient balances · 24h</dt><dd><strong data-sir-held>—</strong></dd></div></div>
           </dl>
           <small data-sir-note style="display:block;margin-top:8px"></small>
         </section>
