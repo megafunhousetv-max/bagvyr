@@ -788,12 +788,12 @@ function riRenderSirOverview(data) {
     const el = card.querySelector("[data-sir-" + key + "]");
     if (el && el.textContent !== value) el.textContent = value;
   };
+  const rawSymbol = String(data?.token?.symbol || "").trim();
+  const symbol = rawSymbol ? "$" + rawSymbol.replace(/^\$+/, "").slice(0, 24) : "Scanned token";
+  set("token", symbol);
   set("total", count(a.reported.totalRecipients));
-  set("still", count(a.reported.stillInfected));
-  set("bought", count(a.reported.bought));
-  set("sold", count(a.reported.sold));
-  set("amount", "Not published");
-  set("note", "Direct SIR archive data. The source reports wallet counts, not the total number of distributed tokens.");
+  set("amount", "Unknown");
+  set("note", "SIR agents send this token to selected traders. The total share of supply sent is not published.");
   const link = card.querySelector("[data-sir-source]");
   if (link) link.href = source;
 }
