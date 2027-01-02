@@ -71,6 +71,16 @@
       </div>
       <section id="rsa-overview">
         ${metrics([...market,["Holders","holderCount","people"]])}
+        <section class="rsa-card" id="rsa-airdrop" hidden>
+          <div class="rsa-head"><h3>Airdrops · SIR</h3><a data-sir-source target="_blank" rel="noopener noreferrer">SIR archive ↗</a></div>
+          <dl class="rsa-metrics">
+            <div><div><dt>Recipients · SIR reported</dt><dd><strong data-sir-total>—</strong></dd></div></div>
+            <div><div><dt>Still infected · SIR reported</dt><dd><strong data-sir-still>—</strong></dd></div></div>
+            <div><div><dt>Verified recipient wallets</dt><dd><strong data-sir-verified>—</strong></dd></div></div>
+            <div><div><dt>Supply airdropped · verified sample</dt><dd><strong data-sir-share>—</strong></dd></div></div>
+          </dl>
+          <small data-sir-note style="display:block;margin-top:8px"></small>
+        </section>
         <div class="rsa-columns">
           <section class="rsa-card">
             <div class="rsa-head"><h3>Risk Signals</h3><small data-risk-count></small></div>

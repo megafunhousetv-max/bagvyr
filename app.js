@@ -651,6 +651,7 @@ updateBrowserURL(contract);
 
     hideLoading();
     showResults();
+    void riRetryIncompleteScan(contract, data);
 
     /*
       Start lightweight live market refresh.
@@ -700,6 +701,106 @@ startMarketRefresh(
 /* =========================================================
    RENDER ANALYSIS
    ========================================================= */
+
+// Retry incomplete provider snapshots without replacing verified results with missing data.
+let riCoverageRetry = null;
+const riCoverageAttempts = new WeakSet();
+
+function riAnalysisCoverage(data) {
+  const holders = data?.holderAnalysis || data?.holders || {};
+  const graph = data?.insiderAnalysis;
+  const count = riHighlightNumber(graph?.insidersDetected);
+  return {
+    top10: getAdjustedTop10(holders, data) !== null,
+    networks: count !== null && Array.isArray(graph?.networks) &&
+      (count === 0 || graph.networks.length > 0),
+    airdrops: !!data?.airdropAnalysis
+  };
+}
+
+function riCoveragePreserved(previous, next) {
+  const a = riAnalysisCoverage(previous);
+  const b = riAnalysisCoverage(next);
+  return Object.keys(a).every(key => !a[key] || b[key]);
+}
+
+async function riRetryIncompleteScan(contract, original) {
+  if (!original || riCoverageAttempts.has(original)) return;
+  const initial = riAnalysisCoverage(original);
+  if (initial.top10 && initial.networks) return;
+  riCoverageAttempts.add(original);
+  const job = {};
+  riCoverageRetry = job;
+  let previous = original;
+  try {
+    for (const delay of [1000, 3500]) {
+      await new Promise(resolve => setTimeout(resolve, delay));
+      if (state.currentContract !== contract || state.currentAnalysis !== previous) return;
+      let next;
+      try {
+        next = await apiRequest(
+          `${CONFIG.ENDPOINTS.analyze}?ca=${encodeURIComponent(contract)}`
+        );
+      } catch { continue; }
+      if (state.currentContract !== contract || state.currentAnalysis !== previous) return;
+      if (next?.success !== true || next.contractAddress !== contract ||
+          !riCoveragePreserved(previous, next)) continue;
+      const before = riAnalysisCoverage(previous);
+      const after = riAnalysisCoverage(next);
+      if (!Object.keys(after).some(key => after[key] && !before[key])) continue;
+      const oldMissing = previous.score?.missing;
+      const newMissing = next.score?.missing;
+      if (Array.isArray(oldMissing) && Array.isArray(newMissing) &&
+          newMissing.some(metric => !oldMissing.includes(metric))) continue;
+      if (!Number.isFinite(next.score?.score)) continue;
+      state.currentAnalysis = next;
+      previous = next;
+      riCoverageAttempts.add(next);
+      renderAnalysis(next);
+      riRenderVolume24h(next.market?.volume24hUsd ?? next.volume24hUsd, contract);
+      void riLoadLaunchRiskSignals(contract, next);
+      if (after.top10 && after.networks) return;
+    }
+  } finally {
+    if (riCoverageRetry === job) riCoverageRetry = null;
+  }
+}
+
+// Public SIR archive counts and independently verified on-chain sample, never estimated holdings.
+function riRenderSirOverview(data) {
+  const card = document.getElementById("rsa-airdrop");
+  if (!card) return;
+  const a = data?.airdropAnalysis;
+  let source;
+  try {
+    const url = new URL(a?.archiveUrl || a?.projectUrl || "");
+    if (url.origin === "https://sir.computer" &&
+        /^#\/(?:pad\/[A-Za-z0-9]+(?:\/archive\/infected)?|archive\/infected)?$/.test(url.hash)) source = url.href;
+  } catch {}
+  const visible = Boolean(a && source);
+  card.hidden = !visible;
+  if (!visible) return;
+  const count = value => {
+    const n = riHighlightNumber(value);
+    return n === null ? "—" : Math.round(n).toLocaleString("en-US");
+  };
+  const n = riHighlightNumber(a.airdropDistributedPercent);
+  const p = n === null ? "—" : n > 0 && n < 0.000001 ? "Below 0.000001%" :
+    n.toLocaleString("en-US", {maximumFractionDigits:n < 0.01 ? 6 : 3}) + "%";
+  const set = (key, value) => {
+    const el = card.querySelector("[data-sir-" + key + "]");
+    if (el && el.textContent !== value) el.textContent = value;
+  };
+  set("total", count(a.reported?.totalRecipients));
+  set("still", count(a.reported?.stillInfected));
+  set("verified", count(a.verifiedRecipients));
+  set("share", p);
+  set("note", a.adjustedNetworkCount > 0
+    ? "Only independently verified airdrop links are excluded. Distribution sample is not current holdings."
+    : "SIR-reported counts; on-chain sample only, not current holdings. Linked risk unchanged.");
+  const link = card.querySelector("[data-sir-source]");
+  if (link) link.href = source;
+}
 
 function renderAnalysis(data) {
   const token =
@@ -783,6 +884,7 @@ function renderAnalysis(data) {
 
   renderInsiderAnalysis(data);
   renderAnalysisHighlights(data);
+  riRenderSirOverview(data);
 
   document.dispatchEvent(
     new CustomEvent("ri:token-context", {
@@ -2527,8 +2629,12 @@ async function refreshCreatorAnalysis() {
       );
     }
 
-    state.currentAnalysis =
-      data;
+    if (data.contractAddress === state.currentContract &&
+        riCoveragePreserved(state.currentAnalysis, data)) {
+      state.currentAnalysis = data;
+      renderAnalysis(data);
+      void riRetryIncompleteScan(state.currentContract, data);
+    }
 
     renderCreator(
       data.creator || {},
@@ -4684,6 +4790,7 @@ async function riSyncVolumeScore(contract) {
     !Number.isFinite(saved.usd) ||
     saved.usd < 0 ||
     Date.now() - saved.receivedAt > 30000 ||
+    riCoverageRetry !== null ||
     riVolumeScoreInFlight.has(analysis) ||
     Date.now() < (
       riVolumeScoreRetryAt.get(analysis) || 0
@@ -4708,7 +4815,8 @@ async function riSyncVolumeScore(contract) {
       state.currentContract !== contract ||
       state.currentAnalysis !== analysis ||
       data?.success !== true ||
-      data.contractAddress !== contract
+      data.contractAddress !== contract ||
+      !riCoveragePreserved(analysis, data)
     ) {
       return;
     }
@@ -6571,6 +6679,7 @@ function showResults() {
   window.RI_SCANNER_ANALYSIS?.mount(
     state.currentContract
   );
+  riRenderSirOverview(state.currentAnalysis);
 
   elements.resultsSection?.classList.remove(
     "hidden"
