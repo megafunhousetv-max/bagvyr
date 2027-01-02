@@ -74,11 +74,11 @@
         <section class="rsa-card" id="rsa-airdrop" hidden>
           <div class="rsa-head"><h3>Airdrops · SIR</h3><a data-sir-source target="_blank" rel="noopener noreferrer">SIR archive ↗</a></div>
           <dl class="rsa-metrics">
-            <div><div><dt>Recipients · SIR reported</dt><dd><strong data-sir-total>—</strong></dd></div></div>
-            <div><div><dt>Still infected · SIR reported</dt><dd><strong data-sir-still>—</strong></dd></div></div>
-            <div><div><dt>Verified recipient wallets</dt><dd><strong data-sir-verified>—</strong></dd></div></div>
-            <div><div><dt>Distributed supply · verified</dt><dd><strong data-sir-share>—</strong></dd></div></div>
-            <div><div><dt>Observed recipient balances · 24h</dt><dd><strong data-sir-held>—</strong></dd></div></div>
+            <div><div><dt>Airdropped wallets</dt><dd><strong data-sir-total>—</strong></dd></div></div>
+            <div><div><dt>Still infected</dt><dd><strong data-sir-still>—</strong></dd></div></div>
+            <div><div><dt>Bought more</dt><dd><strong data-sir-bought>—</strong></dd></div></div>
+            <div><div><dt>Got rid of it</dt><dd><strong data-sir-sold>—</strong></dd></div></div>
+            <div><div><dt>Total tokens sent</dt><dd><strong data-sir-amount>—</strong></dd></div></div>
           </dl>
           <small data-sir-note style="display:block;margin-top:8px"></small>
         </section>
